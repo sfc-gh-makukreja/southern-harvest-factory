@@ -34,6 +34,7 @@ github = "sfc-gh-makukreja/southern-harvest-platform"
 # One account, three databases, one role per environment. The role names below are PLACEHOLDERS: confirm them
 # against the account before the first run (nothing in this pack has verified they exist).
 connection = "mkukreja"          # the connection name inside the SPCS SnowBots container (not the Mac's DEMO-OAuth)
+crew_role = "SOUTHERN_HARVEST_CREW"     # the scoped role every bot starts SQL under; never ACCOUNTADMIN
 db_dev = "SOUTHERN_HARVEST_DEV"
 db_test = "SOUTHERN_HARVEST_TEST"
 db_prod = "SOUTHERN_HARVEST_PROD"

@@ -11,6 +11,7 @@ templates. A placeholder the renderer doesn't know is an error, so a typo never 
   {{TZ}} {{HOURS}} {{DAYS}} time zone, working hours and days in cron form (schedule.*)
   {{JIRA_CLOUD_ID}} {{JIRA_SITE}} {{JIRA_PROJECT}} {{JIRA_LABEL}} {{JIRA_EPIC}}   the [jira] section
   {{SF_CONN}}               the Snowflake connection name (snowflake.connection)
+  {{CREW_ROLE}}             the scoped Snowflake role every bot works under (snowflake.crew_role)
   {{BLUEPRINTS_DIR}}        the Blueprint Manager checkout where the bots run (blueprints.dir)
   {{FLOOR_EVENTS}} {{FLOOR_URL}}   the factory floor's events table and its URL (floor.events_table, floor.url)
   {{DB_DEV}} {{DB_TEST}} {{DB_PROD}} and {{ROLE_DEV}} {{ROLE_TEST}} {{ROLE_PROD}}   one database and role per environment
@@ -46,7 +47,7 @@ def values():
         "JIRA_PROJECT": j["project"],
         "JIRA_LABEL": j["label"],
         "JIRA_EPIC": j["epic"],
-        "SF_CONN": sf["connection"],
+        "SF_CONN": sf["connection"], "CREW_ROLE": sf["crew_role"],
         "BLUEPRINTS_DIR": c["blueprints"]["dir"], "FLOOR_EVENTS": fl["events_table"], "FLOOR_URL": fl["url"],
         "DB_DEV": sf["db_dev"], "DB_TEST": sf["db_test"], "DB_PROD": sf["db_prod"],
         "ROLE_DEV": sf["role_dev"], "ROLE_TEST": sf["role_test"], "ROLE_PROD": sf["role_prod"],

@@ -60,3 +60,10 @@ Copy of the CoWork software factory pack, adapted for the Activation SE demo. No
 - `blueprints` is NOT a plugin/skill there. Blueprint Manager (Snowflake-Labs/blueprint-manager) is cloned at `/workspace/blueprint-manager` with a venv; its `/blueprints:*` commands only work from a Cortex session started in that folder. The crew now runs `scripts/render_journey.py` directly (see skills/crew-act-playbooks "Act 1"). New placeholder `{{BLUEPRINTS_DIR}}` from `[blueprints] dir`.
 - Triage, Coder and Reviewer all acknowledged `snow sql -c mkukreja`. They had not yet reported on the events table or the /workspace clones.
 - Untested: that the venv can run `render_journey.py` with an answer file the Coder writes (the clone's `--help` ran for the user's helper bot).
+
+### Scoped role for the crew (2026-11-29)
+
+- Preflight found the container connection `mkukreja` runs as ACCOUNTADMIN (confirmed in the account's query history). Created `SOUTHERN_HARVEST_CREW` (CREATE DATABASE/ROLE/WAREHOUSE on account, USAGE on COMPUTE_WH, USAGE on SOUTHERN_HARVEST_OPS.FLOOR, INSERT/SELECT on EVENTS, SELECT on STATE) and granted it to MKUKREJA. `[snowflake] crew_role`, `{{CREW_ROLE}}`.
+- Did not work: `GRANT CREATE RESOURCE MONITOR ON ACCOUNT` is unsupported (only ACCOUNTADMIN can create resource monitors); the crew leaves that to a person (blocked ticket).
+- Enforced by instructions only: the connection still defaults to ACCOUNTADMIN, so a bot that ignores `USE ROLE SOUTHERN_HARVEST_CREW` would run as ACCOUNTADMIN. Hardening option: change the container connection's default role.
+- Preflight result (Triage, new chat): Jira read OK, both repos in /workspace, git/gh OK (sfc-gh-makukreja), blueprint-manager venv + render_journey.py --help OK, plugin has 5 skills, events COUNT works and the BEGIN/INSERT/ROLLBACK test left 0 rows.
