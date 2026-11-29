@@ -33,10 +33,19 @@ def base():
     return f"http://127.0.0.1:{os.environ.get('PORT') or '8787'}"
 
 
+def auth_headers():
+    """SNOWFLAKE_PAT (a Snowflake programmatic access token, for an SPCS-hosted SnowBots) goes in the
+    Snowflake ingress format; APP_SERVER_TOKEN is the local app's own bearer token."""
+    h = {"Accept": "application/json"}
+    if os.environ.get("SNOWFLAKE_PAT"):
+        h["Authorization"] = 'Snowflake Token="%s"' % os.environ["SNOWFLAKE_PAT"]
+    elif os.environ.get("APP_SERVER_TOKEN"):
+        h["Authorization"] = "Bearer " + os.environ["APP_SERVER_TOKEN"]
+    return h
+
+
 def api(method, path, body=None, timeout=120):
-    headers = {"Accept": "application/json"}
-    if os.environ.get("APP_SERVER_TOKEN"):
-        headers["Authorization"] = "Bearer " + os.environ["APP_SERVER_TOKEN"]
+    headers = auth_headers()
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -59,7 +68,7 @@ def api(method, path, body=None, timeout=120):
 
 def up():
     try:
-        urllib.request.urlopen(base() + "/healthz", timeout=5).read()
+        urllib.request.urlopen(urllib.request.Request(base() + "/healthz", headers=auth_headers()), timeout=5).read()
         return True
     except Exception:
         return False
