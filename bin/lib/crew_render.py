@@ -11,6 +11,7 @@ templates. A placeholder the renderer doesn't know is an error, so a typo never 
   {{TZ}} {{HOURS}} {{DAYS}} time zone, working hours and days in cron form (schedule.*)
   {{JIRA_CLOUD_ID}} {{JIRA_SITE}} {{JIRA_PROJECT}} {{JIRA_LABEL}} {{JIRA_EPIC}}   the [jira] section
   {{SF_CONN}}               the Snowflake connection name (snowflake.connection)
+  {{FLOOR_EVENTS}} {{FLOOR_URL}}   the factory floor's events table and its URL (floor.events_table, floor.url)
   {{DB_DEV}} {{DB_TEST}} {{DB_PROD}} and {{ROLE_DEV}} {{ROLE_TEST}} {{ROLE_PROD}}   one database and role per environment
 """
 import os
@@ -26,7 +27,7 @@ def values():
     home = os.path.expanduser("~")
     root = os.path.abspath(os.path.expanduser(c["paths"].get("root") or fc.ROOT))
     tilde = lambda p: "~" + p[len(home):] if p == home or p.startswith(home + "/") else p
-    sf, j = c["snowflake"], c["jira"]
+    sf, j, fl = c["snowflake"], c["jira"], c["floor"]
     return {
         "ROOT": root,
         "ROOT_TILDE": tilde(root),
@@ -45,6 +46,7 @@ def values():
         "JIRA_LABEL": j["label"],
         "JIRA_EPIC": j["epic"],
         "SF_CONN": sf["connection"],
+        "FLOOR_EVENTS": fl["events_table"], "FLOOR_URL": fl["url"],
         "DB_DEV": sf["db_dev"], "DB_TEST": sf["db_test"], "DB_PROD": sf["db_prod"],
         "ROLE_DEV": sf["role_dev"], "ROLE_TEST": sf["role_test"], "ROLE_PROD": sf["role_prod"],
     }

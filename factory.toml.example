@@ -7,9 +7,9 @@ github = ""                # REQUIRED. Your GitHub login, e.g. "sfc-gh-makukreja
 branch_prefix = ""         # REQUIRED. Branches the crew pushes start with this, e.g. "sfc-gh-makukreja/"
 
 [paths]
-root = ""                  # the folder bot instructions point at; blank = this pack's folder
-snowbots_cwd = "~/SnowBots"                                   # where SnowBots starts each bot's shell
-repo_local = "~/projects/southern-harvest-platform"           # local checkout of the work repo (CONFIRM this path on the machine the bots run on)
+root = "/workspace/southern-harvest-factory"   # the folder bot instructions point at, on the machine the bots run on (blank = this pack's folder)
+snowbots_cwd = "/workspace"                                    # where SnowBots starts each bot's shell (the SPCS container's /workspace)
+repo_local = "/workspace/southern-harvest-platform"            # checkout of the work repo where the bots run (CONFIRM it exists: git clone it there)
 
 [snowbots]
 base_url = "http://127.0.0.1:8787"   # the SnowBots App Server ./setup talks to (SNOWBOTS_URL env overrides)
@@ -40,6 +40,11 @@ db_prod = "SOUTHERN_HARVEST_PROD"
 role_dev = "SOUTHERN_HARVEST_DEV_ROLE"
 role_test = "SOUTHERN_HARVEST_TEST_ROLE"
 role_prod = "SOUTHERN_HARVEST_PROD_ROLE"      # read-only use by the Field Engineer; no other bot may use it
+
+[floor]
+# The factory floor (Snowflake App Runtime app). Every bot logs each hand-off as one row in the events table.
+events_table = "SOUTHERN_HARVEST_OPS.FLOOR.EVENTS"
+url = "https://flwwtkmw6donn-apps.sfseapac-makukreja-aws-us-west-2.us-west-2.aws.snowflake.app"
 
 [factory]
 local_port = 8790          # your local floor, at http://localhost:8790 (kept from the original pack; untested here)
