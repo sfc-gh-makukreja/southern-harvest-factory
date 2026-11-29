@@ -38,3 +38,10 @@ Copy of the CoWork software factory pack, adapted for the Activation SE demo. No
 - Worked: `snow app deploy` as `SOUTHERN_HARVEST_FLOOR` with `build_eai: PYPI_ACCESS_INTEGRATION`; `/api/state` returns empty arrays through the real endpoint.
 - Did not work: `SNOWBOTS_U_MKUKREJA` cannot CREATE DATABASE; the PAT needs header `Authorization: Snowflake Token="<PAT>"` (a Bearer header is redirected to login).
 - TODO: bots do not yet INSERT into EVENTS (hand-off rule in bots/crew.md needs the step); the old `factory/` Mac floor is still in the repo.
+
+### Floor app: original UI re-hosted (2026-11-29)
+
+- Replaced the first simplified page with the original `factory/index.html` (wording patched), `favicon.svg`, `avatar-worker.js`. `server.py` is new: builds the original snapshot shape (stations, items, moves, bots) from `EVENTS`/`STATE` and serves `/api/state`, `/events` (SSE, polls every 5s), `/api/mode` (always remote, read-only), `/healthz`.
+- Verified on the live service (VERSION$2): all endpoints return 200 through the ingress with the PAT; `/api/state` has 10 stations, 12 bots, 0 items.
+- NOT verified: the page rendered in a browser, and real events moving tickets between stations (the table is empty). The offline test with fake rows passed.
+- Station mapping: `TO_BOT` decides the station (crew-triage=Brief, crew-coder=Code, reviewer=Review, crew-verifier=Verify, crew-pr-bot=PR, dispatcher=Ready, crew-scout=Sourced); STATUS blocked=Needs your answer, awaiting-merge=Shipping dock, done=Shipped.

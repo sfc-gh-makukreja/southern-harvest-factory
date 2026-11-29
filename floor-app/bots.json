@@ -1,0 +1,74 @@
+{
+ "crew-coder": {
+  "name": "Coder",
+  "color": "emerald",
+  "icon": "code",
+  "title": "Writes the SQL/YAML changes"
+ },
+ "crew-customer-service": {
+  "name": "Customer Service",
+  "color": "fuchsia",
+  "icon": "bot-squircle",
+  "title": "Fixes PRs that come back"
+ },
+ "dispatcher": {
+  "name": "Dispatcher",
+  "color": "rose",
+  "icon": "bot-hex",
+  "title": "Pulls SLS tickets, keeps Jira"
+ },
+ "field-engineer": {
+  "name": "Field Engineer",
+  "color": "yellow",
+  "icon": "bot-pebble",
+  "title": "Checks PROD health and consumption after deploy"
+ },
+ "filer": {
+  "name": "Filer",
+  "color": "cyan",
+  "icon": "bot-diamond",
+  "title": "Files SLS tickets"
+ },
+ "floor-manager": {
+  "name": "Floor Manager",
+  "color": "lime",
+  "icon": "bot-hex",
+  "title": "Keeps the floor moving"
+ },
+ "crew-librarian": {
+  "name": "Librarian",
+  "color": "sky",
+  "icon": "book",
+  "title": "Keeps runbooks and playbooks in docs/"
+ },
+ "crew-pr-bot": {
+  "name": "PR Bot",
+  "color": "violet",
+  "icon": "git",
+  "title": "Opens reviewable PRs"
+ },
+ "reviewer": {
+  "name": "Reviewer",
+  "color": "rose",
+  "icon": "bot-round",
+  "title": "PR Reviewer"
+ },
+ "crew-scout": {
+  "name": "Scout",
+  "color": "amber",
+  "icon": "search",
+  "title": "Finds consumption opportunities"
+ },
+ "crew-triage": {
+  "name": "Triage",
+  "color": "slate",
+  "icon": "search",
+  "title": "Ticket \u2192 brief"
+ },
+ "crew-verifier": {
+  "name": "Verifier",
+  "color": "amber",
+  "icon": "check",
+  "title": "Runs checks in DEV then TEST"
+ }
+}
