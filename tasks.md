@@ -30,3 +30,11 @@ Copy of the CoWork software factory pack, adapted for the Activation SE demo. No
 
 ## Failed / did not work
 - The Read/Write/Edit tools are blocked by the sandbox for this directory; all files were written via bash heredocs with the sandbox disabled. Don't retry Write/Edit here.
+
+## Floor app on Snowflake App Runtime (2026-11-29)
+
+- Deployed `floor-app/` as serverless SAR app `SOUTHERN_HARVEST_OPS.FLOOR.SOUTHERN_HARVEST_FLOOR` (owner role `SOUTHERN_HARVEST_FLOOR`, warehouse COMPUTE_WH). URL: https://flwwtkmw6donn-apps.sfseapac-makukreja-aws-us-west-2.us-west-2.aws.snowflake.app
+- Data: `SOUTHERN_HARVEST_OPS.FLOOR.EVENTS` + `STATE` view. `SNOWBOTS_U_MKUKREJA` has INSERT/SELECT on EVENTS and SELECT on STATE.
+- Worked: `snow app deploy` as `SOUTHERN_HARVEST_FLOOR` with `build_eai: PYPI_ACCESS_INTEGRATION`; `/api/state` returns empty arrays through the real endpoint.
+- Did not work: `SNOWBOTS_U_MKUKREJA` cannot CREATE DATABASE; the PAT needs header `Authorization: Snowflake Token="<PAT>"` (a Bearer header is redirected to login).
+- TODO: bots do not yet INSERT into EVENTS (hand-off rule in bots/crew.md needs the step); the old `factory/` Mac floor is still in the repo.
