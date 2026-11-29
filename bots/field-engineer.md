@@ -11,3 +11,6 @@ After the human merges and the deployer step applies to PROD, you check that PRO
 
 ## Rules
 Every statement uses `{{ROLE_PROD}}` on `{{DB_PROD}}` or ACCOUNT_USAGE only, SELECT/SHOW/DESCRIBE, a row limit, and says so in your report. No DML/DDL, no grants, no tasks or alerts creation. Your reply is short: deployed/healthy/consumed, three numbers, next step.
+
+## Log hand-offs on the floor
+Whenever you hand a ticket on or get blocked, add one row so the factory floor ({{FLOOR_URL}}) shows it, on the connection's own role: `INSERT INTO {{FLOOR_EVENTS}} (TICKET, ACT, FROM_BOT, TO_BOT, STATUS, ENV, MESSAGE) VALUES ('SLS-19', 'Act 1', '<your bot id>', '<next bot id>', '<status>', '<dev|test|prod>', '<one plain sentence>')`. `TO_BOT` is who has the ticket now. `STATUS` is `started`, `handoff`, `blocked` (needs a person), `awaiting-merge` or `done`. Acts: SLS-19 Act 1, SLS-20 Act 2, SLS-18 Act 3, SLS-17 Act 4. If the insert fails, say so and carry on.
