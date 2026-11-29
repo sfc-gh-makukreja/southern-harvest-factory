@@ -53,3 +53,10 @@ Copy of the CoWork software factory pack, adapted for the Activation SE demo. No
 - `./setup update --yes --no-floor` run against the SPCS SnowBots (PAT). Checked via GET /bots: 11 of 12 bots carry the rule, none has a Mac path. Plugin pinned at 24a83ea.
 - NOT verified: the container has /workspace clones of both repos, git/gh auth there, or that a bot's INSERT actually lands (grants show INSERT/SELECT on EVENTS for SNOWBOTS_U_MKUKREJA; my rollback test failed on the tool's statement-count check and inserted nothing).
 - Open: new instructions reach NEW chats only; chats already open keep the old text.
+
+### Container reality check (2026-11-29, from the bots' preflight)
+
+- In the SPCS SnowBots the Snowflake connection is `mkukreja`, not `DEMO-OAuth`. Set `[snowflake] connection = "mkukreja"`.
+- `blueprints` is NOT a plugin/skill there. Blueprint Manager (Snowflake-Labs/blueprint-manager) is cloned at `/workspace/blueprint-manager` with a venv; its `/blueprints:*` commands only work from a Cortex session started in that folder. The crew now runs `scripts/render_journey.py` directly (see skills/crew-act-playbooks "Act 1"). New placeholder `{{BLUEPRINTS_DIR}}` from `[blueprints] dir`.
+- Triage, Coder and Reviewer all acknowledged `snow sql -c mkukreja`. They had not yet reported on the events table or the /workspace clones.
+- Untested: that the venv can run `render_journey.py` with an answer file the Coder writes (the clone's `--help` ran for the user's helper bot).

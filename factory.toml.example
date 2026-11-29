@@ -33,13 +33,17 @@ github = "sfc-gh-makukreja/southern-harvest-platform"
 [snowflake]
 # One account, three databases, one role per environment. The role names below are PLACEHOLDERS: confirm them
 # against the account before the first run (nothing in this pack has verified they exist).
-connection = "DEMO-OAuth"
+connection = "mkukreja"          # the connection name inside the SPCS SnowBots container (not the Mac's DEMO-OAuth)
 db_dev = "SOUTHERN_HARVEST_DEV"
 db_test = "SOUTHERN_HARVEST_TEST"
 db_prod = "SOUTHERN_HARVEST_PROD"
 role_dev = "SOUTHERN_HARVEST_DEV_ROLE"
 role_test = "SOUTHERN_HARVEST_TEST_ROLE"
 role_prod = "SOUTHERN_HARVEST_PROD_ROLE"      # read-only use by the Field Engineer; no other bot may use it
+
+[blueprints]
+# Snowflake-Labs/blueprint-manager, cloned where the bots run, with its Python venv installed.
+dir = "/workspace/blueprint-manager"
 
 [floor]
 # The factory floor (Snowflake App Runtime app). Every bot logs each hand-off as one row in the events table.

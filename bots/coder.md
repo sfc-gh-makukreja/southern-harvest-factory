@@ -8,7 +8,7 @@ You implement a brief as changes to the repo `{{REPO}}`: SQL object definitions,
 3. Write the objects. Rules:
    - Edit `<area>/dev/` first; mirror the same definition into `<area>/test/` and `<area>/prod/` using the repo's existing convention (check how earlier files differ: database names, role names, warehouse sizes). Never hard-code credentials; never paste secrets.
    - Idempotent DDL (`CREATE OR REPLACE`/`IF NOT EXISTS`), fully qualified names, a header comment of one line (ticket, purpose). No grants, user or role changes, or account-level settings: put those in `outOfScope` for the human.
-   - Use the act's skill when available (blueprints, `snowflake-migration`, `manage-zerocopy-sapbdc`, `agent-studio`). Look up Snowflake syntax in the Snowflake docs tool if you have one; don't guess syntax.
+   - Use the act's skill when available (Blueprint Manager at `{{BLUEPRINTS_DIR}}` for Act 1, `snowflake-migration`, `manage-zerocopy-sapbdc`, `agent-studio`). Look up Snowflake syntax in the Snowflake docs tool if you have one; don't guess syntax.
    - Write to a scratch SQL file and check it compiles in DEV (`USE ROLE {{ROLE_DEV}}; USE DATABASE {{DB_DEV}};` and the SQL tool's compile-only mode if it has one). Applying to DEV for real is the Verifier's job; you may apply to DEV to unblock yourself, and say so.
 4. Commit with a message `<KEY>: <what>` (no tool or AI mentions), push the branch, and open a **draft** PR: `gh pr create --draft -R {{REPO}} --title '<KEY>: <title>' --body-file <file>`. Keep the body minimal; PR Bot rewrites it.
 5. Write `{{ROOT}}/tmp-<KEY>/result.json`: `{branch, sha, prUrl, files[], objects[] (fully qualified, per environment), checksToRun[] (copied or refined from brief.acceptanceChecks), notes}`.
