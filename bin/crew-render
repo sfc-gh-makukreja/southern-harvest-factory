@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Show or check what the pack renders for you: each bot's instructions and routines, filled from factory.toml.
+
+Usage: bin/crew-render --check            compare with the crew running in this Mac's SnowBots; exit 1 on any difference
+       bin/crew-render --diff <bot-id>     a unified diff of one bot's instructions against the live bot
+       bin/crew-render <bot-id>            print one bot's rendered instructions
+
+`--check` is how the pack proves its templates: for the pack's author, the render has to match the live crew
+word for word, apart from the deliberate changes listed in EXPECTED.
+"""
+import difflib
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "bin", "lib"))
+import crew_render as cr  # noqa: E402
+
+BOTS_DIR = os.path.join(ROOT, "bots")
+# Bots whose pack text deliberately differs from what runs today (examples made generic).
+EXPECTED = {}
+SKIP_ROUTINE = ("lastRunAt", "nextRunAt", "runCount", "createdAt", "updatedAt", "id")
+
+
+def api(path):
+    import snowbots_api as sb
+    try:
+        return sb.api("GET", path)
+    except sb.Error as e:
+        sys.exit(str(e))
+
+
+def live_routines(kind, ident):
+    rs = api(f"/{kind}/{ident}/routines")
+    rs = rs.get("routines", rs) if isinstance(rs, dict) else rs
+    return {r["name"]: {k: v for k, v in r.items() if k not in SKIP_ROUTINE} for r in rs or []}
+
+
+def main():
+    args = sys.argv[1:]
+    manifest = json.load(open(os.path.join(ROOT, "crew.json")))
+    vals = cr.values()
+    by_id = {b["id"]: b for b in manifest["bots"]}
+    if args and not args[0].startswith("--"):
+        print(cr.description(by_id[args[0]], BOTS_DIR, vals))
+        return 0
+    live = {b["id"]: b for b in api("/bots")["bots"]}
+    if args[:1] == ["--diff"]:
+        b = by_id[args[1]]
+        new = cr.description(b, BOTS_DIR, vals).splitlines(keepends=True)
+        old = (live[b["id"]].get("description") or "").splitlines(keepends=True)
+        sys.stdout.writelines(difflib.unified_diff(old, new, "live", "pack"))
+        return 0
+    if args[:1] != ["--check"]:
+        sys.exit(__doc__)
+    bad = 0
+    for b in manifest["bots"]:
+        if b["id"] not in live:
+            print(f"✗ {b['id']}: not in this SnowBots")
+            bad += 1
+            continue
+        # the App Server trims trailing whitespace when the API writes a description
+        same = cr.description(b, BOTS_DIR, vals).rstrip() == (live[b["id"]].get("description") or "").rstrip()
+        rmine = {r["name"]: cr.routine(r, vals) for r in b["routines"]}
+        rlive = live_routines("bots", b["id"])
+        rdiff = [n for n in sorted(set(rmine) | set(rlive)) if {k: v for k, v in (rmine.get(n) or {}).items()} !=
+                 {k: v for k, v in (rlive.get(n) or {}).items() if k in (rmine.get(n) or {})}]
+        if same and not rdiff:
+            print(f"✓ {b['id']}: matches the live bot")
+        elif not same and b["id"] in EXPECTED and not rdiff:
+            print(f"~ {b['id']}: differs as intended ({EXPECTED[b['id']]})")
+        else:
+            what = (["instructions"] if not same else []) + [f"routine {n}" for n in rdiff]
+            print(f"✗ {b['id']}: {', '.join(what)} differ (bin/crew-render --diff {b['id']})")
+            bad += 1
+    g = manifest.get("group")
+    if g:
+        rmine = {r["name"]: cr.routine(r, vals) for r in g["routines"]}
+        rlive = live_routines("groups", g["id"])
+        rdiff = [n for n in sorted(set(rmine) | set(rlive)) if (rmine.get(n) or {}) !=
+                 {k: v for k, v in (rlive.get(n) or {}).items() if k in (rmine.get(n) or {})}]
+        print(("✓" if not rdiff else "✗") + f" {g['id']}: " + ("routines match" if not rdiff else f"routines differ: {rdiff}"))
+        bad += bool(rdiff)
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

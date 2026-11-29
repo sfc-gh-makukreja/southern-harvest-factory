@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+"""crew-state: create and list the crew's per-ticket state files (tmp-<KEY>/state.json under the pack root).
+
+  crew-state init <KEY> [--force]   create tmp-<KEY>/state.json (phase brief, owner crew-triage, a new thread tag).
+                                    KEY must look like SLS-12 (the crew only works the Southern Harvest project).
+  crew-state list [--json]          every ticket: phase, owner, thread, age of the file
+  crew-state show <KEY>             print one state.json
+  crew-state stale [minutes]        tickets in an active phase whose state.json hasn't changed for N minutes (default 15)
+"""
+import json
+import os
+import re
+import secrets
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+KEY_RE = re.compile(r"^SLS-\d+$")
+ACTIVE = ("brief", "code", "review", "verify", "pr")
+
+
+def path(key):
+    return os.path.join(ROOT, f"tmp-{key}", "state.json")
+
+
+def load_all():
+    out = []
+    for name in sorted(os.listdir(ROOT)):
+        if not name.startswith("tmp-"):
+            continue
+        p = os.path.join(ROOT, name, "state.json")
+        try:
+            with open(p) as f:
+                s = json.load(f)
+        except (OSError, ValueError):
+            continue
+        out.append((name[4:], s, time.time() - os.path.getmtime(p)))
+    return out
+
+
+def main(a):
+    if a[:1] == ["init"] and len(a) >= 2:
+        key = a[1]
+        if not KEY_RE.match(key):
+            sys.exit(f"crew-state: {key!r} isn't an SLS key (expected like SLS-19)")
+        p = path(key)
+        if os.path.exists(p) and "--force" not in a:
+            print(open(p).read())
+            return 0
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        state = {"phase": "brief", "owner": "crew-triage", "thread": "t-" + secrets.token_hex(2),
+                 "branch": None, "remoteSha": None, "prUrl": None, "worktree": None,
+                 "decisions": [], "waitingOnUser": [], "resolvedWaitingOnUser": [], "outOfScope": [],
+                 "reworkCount": 0, "humanDecisions": 0, "lessons": [], "notes": []}
+        with open(p, "w") as f:
+            json.dump(state, f, indent=2)
+            f.write("\n")
+        print(json.dumps(state, indent=2))
+        return 0
+    if a[:1] == ["show"] and len(a) == 2:
+        print(open(path(a[1])).read())
+        return 0
+    if a[:1] == ["list"]:
+        rows = [{"key": k, "phase": s.get("phase"), "owner": s.get("owner"), "thread": s.get("thread"),
+                 "ageMin": int(age / 60)} for k, s, age in load_all()]
+        if "--json" in a:
+            print(json.dumps(rows))
+        else:
+            for r in rows:
+                print(f"{r['key']:8} {str(r['phase']):10} {str(r['owner']):20} {r['thread']}  {r['ageMin']}m")
+            if not rows:
+                print("no tickets in flight")
+        return 0
+    if a[:1] == ["stale"]:
+        mins = int(a[1]) if len(a) > 1 else 15
+        for k, s, age in load_all():
+            if s.get("phase") in ACTIVE and age >= mins * 60:
+                print(f"{k} {s.get('phase')} {s.get('owner')} {s.get('thread')} {int(age / 60)}m")
+        return 0
+    sys.stderr.write(__doc__)
+    return 64
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

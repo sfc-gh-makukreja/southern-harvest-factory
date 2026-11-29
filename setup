@@ -1,0 +1,607 @@
+#!/usr/bin/env python3
+"""Set up the Southern Harvest crew (12 bots) in a SnowBots.
+
+  ./setup                 everything, in order: check, write factory.toml, install the crew in SnowBots, start the floor
+                          (the floor only on macOS). Safe to run again: each step keeps what's already done.
+      --yes               don't ask: take every suggestion and install the crew's skills plugin
+                          (an agent setting this up for you passes it once you've agreed)
+      --name=… --github=… --branch-prefix=…   set a value instead of taking the suggestion
+      --no-floor          skip starting the floor
+  ./setup check           only the checks and factory.toml
+  ./setup install         create the crew in SnowBots (bots, the pr-crew group, routines, and the southern-harvest-factory
+                          plugin with the crew's shared skills)
+  ./setup update          refresh each bot's instructions from the pack (or your overrides/<role>.md)
+      --dry-run           say what install or update would do, change nothing
+      --routines-off      create routines switched off
+  ./setup finish          write instructions SnowBots' API refused for length, with SnowBots closed (local Mac app only)
+  ./setup floor           run the local floor (localhost:8790) as a LaunchAgent (macOS); --status, --remove
+
+SnowBots is reached over HTTP at SNOWBOTS_URL, else factory.toml [snowbots] base_url (default http://127.0.0.1:8787).
+Needs: `gh` signed in and a SnowBots answering at that URL. No `sf`, ssh or cloud workspaces.
+
+The last line of ./setup is always `Result: ...`: `ready`, `needs-yes` (run again with --yes once you agree to the
+plugin) or `not-ready` (fix the list above it, then run again).
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ROOT, "bin", "lib"))
+import factory_config as fc  # noqa: E402
+import snowbots_api as sb  # noqa: E402
+
+OK, NO, WARN = "✓", "✗", "!"
+ARGS = sys.argv[1:]
+YES = "--yes" in ARGS
+NEEDS_YES = []  # set when the plugin was left waiting for a yes
+
+
+def opt(name):
+    """The value of --<name>=<value> on the command line, or ""."""
+    return next((a.split("=", 1)[1] for a in ARGS if a.startswith(f"--{name}=")), "")
+
+
+def run(cmd, timeout=60, **kw):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, **kw)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return subprocess.CompletedProcess(cmd, 1, "", str(e))
+
+
+def line(mark, what, detail=""):
+    print(f"  {mark} {what:<28} {detail}")
+
+
+# ---------- prerequisites ----------
+
+def prerequisites():
+    version = open(os.path.join(ROOT, "VERSION")).read().strip() if os.path.exists(os.path.join(ROOT, "VERSION")) else "?"
+    print(f"Southern Harvest crew {version} ({ROOT.replace(os.path.expanduser('~'), '~')})\n")
+    ok = True
+    for tool in ("gh", "git"):
+        found = shutil.which(tool)
+        line(OK if found else NO, tool, found or "not found")
+        ok &= bool(found)
+    up = sb.up()
+    line(OK if up else NO, "SnowBots", f"answering at {sb.base()}" if up else
+         f"not answering at {sb.base()}: start it, or set SNOWBOTS_URL / factory.toml [snowbots] base_url")
+    gh = run(["gh", "api", "user", "-q", ".login"]) if shutil.which("gh") else None
+    login = gh.stdout.strip() if gh is not None and gh.returncode == 0 else ""
+    line(OK if login else NO, "GitHub sign-in", login or "run `gh auth login`")
+    home = os.path.expanduser("~")
+    under = next((d for d in PROTECTED if ROOT.startswith(os.path.join(home, d) + "/")), None)
+    line(WARN if under else OK, "pack folder", f"under ~/{under}: macOS background jobs (the floor) can't start from there"
+         if under else ROOT.replace(home, "~"))
+    return ok and up and bool(login), login
+
+
+
+# ---------- factory.toml ----------
+
+def ask(prompt, default=""):
+    if YES or not sys.stdin.isatty():
+        return default
+    v = input(f"  {prompt}" + (f" [{default}]" if default else "") + ": ").strip()
+    return v or default
+
+
+def toml_str(v):
+    return '"' + str(v).replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def write_config(login):
+    print("Your settings" + ("" if YES or not sys.stdin.isatty() else " (Enter keeps the suggestion)"))
+    gh_name = run(["gh", "api", "user", "-q", ".name"]).stdout.strip()
+    name = opt("name") or ask("Your name as Jira shows it", gh_name)
+    github = opt("github") or ask("GitHub login", login)
+    prefix = opt("branch-prefix") or ask("Branch prefix", f"{github}/" if github else "")
+    for label, v, flag in (("name", name, "name"), ("GitHub login", github, "github"), ("branch prefix", prefix, "branch-prefix")):
+        line(OK if v else NO, label, v or f"not found: pass it, e.g. --{flag}=...")
+    text = open(fc.EXAMPLE).read()
+    repl = {
+        'name = ""                  # REQUIRED': f"name = {toml_str(name)}  # REQUIRED",
+        'github = ""                # REQUIRED': f"github = {toml_str(github)}  # REQUIRED",
+        'branch_prefix = ""         # REQUIRED': f"branch_prefix = {toml_str(prefix)}  # REQUIRED",
+    }
+    for a, b in repl.items():
+        text = text.replace(a, b, 1)
+    with open(fc.path(), "w") as f:
+        f.write(text.replace("`./setup` writes factory.toml from this file", "./setup wrote this file", 1))
+    print(f"  wrote {fc.path()}")
+
+# ---------- install ----------
+
+BOT_FIELDS = ("id", "name", "title", "harness", "model", "color", "icon", "permissionMode", "notify")
+
+
+def api(method, path, body=None):
+    """Call the SnowBots App Server on this Mac over HTTP (PORT picks another one, e.g. a sandbox)."""
+    try:
+        return sb.api(method, path, body)
+    except sb.Error as e:
+        raise RuntimeError(str(e)) from None
+
+
+# SnowBots caps a bot's instructions (10,000 characters in the 0.1.75 App Server, 40,000 in current ones). Longer ones go in with a short stand-in, and the full text is written into SnowBots' own
+# database while the app is closed, the way bin/sync-bot-role always has. PENDING keeps that text until then.
+PENDING = os.path.join(ROOT, ".setup-pending.json")
+STAND_IN = ("Your full instructions are being installed by the crew pack's ./setup. Until then, reply only: "
+            "\"My instructions aren't installed yet: run ./setup finish.\"")
+
+
+def too_long(err):
+    return "characters or fewer" in str(err)
+
+
+def save_pending(pending):
+    with open(PENDING, "w") as f:
+        json.dump(pending, f)
+
+
+def load_pending():
+    try:
+        with open(PENDING) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def app_running():
+    return sb.up()
+
+
+def data_dir():
+    """SnowBots' data folder: SNOWBOTS_DATA (a sandbox sets it), else the app's default."""
+    return os.environ.get("SNOWBOTS_DATA") or os.path.expanduser("~/.snowflake/bots")
+
+
+def finish(wait=True):
+    """Write instructions SnowBots' API refused for length straight into its database, with the app closed."""
+    import sqlite3
+    import time
+    pending = load_pending()
+    if not pending:
+        print("Nothing waiting to be written.")
+        return
+    print(f"{len(pending)} bot(s) have instructions longer than SnowBots' API accepts: "
+          + ", ".join(sorted(pending)) + ".")
+    if app_running():
+        if not wait or not sys.stdin.isatty():
+            sys.exit("Quit SnowBots (Cmd-Q), then run ./setup finish. Nothing was written.")
+        print("Quit SnowBots now (Cmd-Q). Waiting for it to close…")
+        deadline = time.time() + 600
+        while app_running():
+            if time.time() > deadline:
+                sys.exit("SnowBots is still open. Quit it, then run ./setup finish.")
+            time.sleep(3)
+    db = os.path.join(data_dir(), "index.db")
+    if not os.path.exists(db):
+        sys.exit(f"No SnowBots database at {db}. Set SNOWBOTS_DATA to its folder.")
+    con = sqlite3.connect(db)
+    have = {r[0] for r in con.execute("select id from bots")}
+    missing = sorted(set(pending) - have)
+    if missing:
+        con.close()
+        sys.exit(f"These bots aren't in {db}: {', '.join(missing)}. Run ./setup install with SnowBots open first.")
+    backup = os.path.join(data_dir(), f"index.db.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    con.execute(f"vacuum into '{backup}'")
+    for bot_id, desc in pending.items():
+        con.execute("update bots set description=? where id=?", (desc, bot_id))
+    con.commit()
+    con.execute("pragma wal_checkpoint(TRUNCATE)")
+    con.close()
+    for bot_id, desc in pending.items():  # bot.json mirrors the database; the app rewrites it at startup anyway
+        bj = os.path.join(data_dir(), "bots", bot_id, "bot.json")
+        if os.path.exists(bj):
+            raw = open(bj).read()
+            j = json.loads(raw)
+            j["description"] = desc
+            with open(bj, "w") as f:
+                f.write(json.dumps(j, indent=2, ensure_ascii=False) + raw[len(raw.rstrip("\n")):])
+        line(OK, bot_id, f"wrote {len(desc):,} characters")
+    os.unlink(PENDING)
+    print(f"Backup of the database before the change: {backup}\nOpen SnowBots again.")
+
+
+def ensure_routines(kind, ident, routines, vals, routines_off):
+    """Create the routines this bot or group should have and doesn't yet (matched by name). Returns how many."""
+    import crew_render as cr
+    try:
+        have = api("GET", f"/{kind}/{ident}/routines")
+        have = {r["name"] for r in (have.get("routines", have) if isinstance(have, dict) else have) or []}
+    except RuntimeError:
+        have = set()
+    made = 0
+    for r in routines:
+        if r["name"] in have:
+            continue
+        r = cr.routine(r, vals)
+        if routines_off:
+            r["enabled"] = False
+        if r.get("kind") == "script":
+            made += propose_script(kind, ident, r)
+            continue
+        api("POST", f"/{kind}/{ident}/routines", r)
+        made += 1
+    return made
+
+
+def propose_script(kind, ident, r):
+    """A script routine runs a shell command on a schedule, so SnowBots only creates one after you approve it.
+    Setup files it as a proposal, the same file a bot's own request makes, and SnowBots shows the approval card."""
+    import time
+    import uuid
+    folder = os.path.join(data_dir(), "bots" if kind == "bots" else "groups", ident, "pending", "routines")
+    os.makedirs(folder, exist_ok=True)
+    for f in os.listdir(folder):  # already proposed and not answered yet
+        try:
+            if json.load(open(os.path.join(folder, f))).get("name") == r["name"]:
+                SCRIPT_PROPOSALS.append(f"{ident}: {r.get('title') or r['name']} runs `{r['command']}` (still waiting)")
+                return 0
+        except (OSError, ValueError):
+            pass
+    pending = {
+        "id": str(uuid.uuid4()), "action": "create", "proposedBy": ident, "name": r["name"],
+        "title": r.get("title") or r["name"], "kind": "script", "schedule": r["schedule"],
+        **({"timeZone": r["timeZone"]} if r.get("timeZone") else {}),
+        "scheduleLabel": r["schedule"] + (f" ({r['timeZone']})" if r.get("timeZone") else ""),
+        "prompt": r.get("prompt") or "", "command": r["command"], "timeout": r.get("timeout") or 300000,
+        "wakePattern": r.get("wakePattern") or "never", "createdAt": int(time.time() * 1000),
+        **({"enabled": False} if r.get("enabled") is False else {}),
+    }
+    with open(os.path.join(folder, pending["id"] + ".json"), "w") as f:
+        json.dump(pending, f, indent=2)
+    SCRIPT_PROPOSALS.append(f"{ident}: {pending['title']} runs `{r['command']}`")
+    return 1
+
+
+SCRIPT_PROPOSALS = []
+PLUGIN_CHANGED = []
+
+
+# ---------- the crew's shared skills, as one plugin ----------
+
+# The pack's root is a SnowBots/CoCo plugin (.cortex-plugin/plugin.json + skills/). SnowBots pins it to one commit,
+# keeps it read-only, and hands its skills to each bot that declares it. FACTORY_PLUGIN_SOURCE picks another source
+# (a fork, a local folder); by default it's this pack's GitHub repo at the branch you have checked out.
+PLUGIN_ID = "southern-harvest-factory"
+CREW_MARKER = "# Southern Harvest crew: shared rules"
+
+
+def plugin_source():
+    if os.environ.get("FACTORY_PLUGIN_SOURCE"):
+        return os.environ["FACTORY_PLUGIN_SOURCE"]
+    branch = run(["git", "-C", ROOT, "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip() or "main"
+    return f"github:sfc-gh-makukreja/southern-harvest-factory#{branch}"
+
+
+def consent(card, spec):
+    """Show what SnowBots staged and install it only on a yes. Returns True when it installed."""
+    rows = (card.get("disclosure") or {}).get("rows") or []
+    for r in rows:
+        print(f"    {r.get('name')} {r.get('version', '')} at {str(r.get('pin', ''))[:12]} from {r.get('requested')}")
+        print(f"    skills: {', '.join(r.get('skills') or []) or 'none'}")
+        extra = {k: len(r.get(k) or []) for k in ("commands", "subagents", "hooks", "mcpServers") if r.get(k)}
+        if extra:
+            print(f"    also: {', '.join(f'{v} {k}' for k, v in extra.items())}")
+        for w in r.get("warnings") or []:
+            print(f"    {WARN} {w}")
+    pid = card.get("proposalId")
+    if not YES and not sys.stdin.isatty():  # nobody to ask: leave it for a run with --yes
+        if pid:
+            api("DELETE", f"/plugins/pending/{pid}")
+        line(WARN, PLUGIN_ID, "waiting for your yes: run ./setup --yes to install it")
+        NEEDS_YES.append(PLUGIN_ID)
+        return False
+    if not YES and ask("Install it? (y/N)", "n").lower() not in ("y", "yes"):
+        if pid:
+            api("DELETE", f"/plugins/pending/{pid}")
+        line(NO, PLUGIN_ID, "not installed: the crew's skills are missing until you run this again and say yes")
+        return False
+    api("POST", f"/plugins/pending/{pid}", {"accept": [spec]})
+    return True
+
+
+def ensure_plugin(manifest, vals, dry_run, update):
+    import crew_render as cr
+    spec = plugin_source()
+    have = {p["id"]: p for p in api("GET", "/plugins").get("plugins", [])}
+    if PLUGIN_ID not in have:
+        line(WARN, PLUGIN_ID, f"install the crew's shared skills from {spec}")
+        if dry_run:
+            return
+        card = api("POST", "/plugins", {"source": spec})
+        if card.get("status") == "awaiting_consent" and not consent(card, spec):
+            return
+        PLUGIN_CHANGED.append(PLUGIN_ID)
+    elif update:
+        ind = api("GET", f"/plugins/{PLUGIN_ID}/update")
+        if ind.get("upToDate"):
+            line(OK, PLUGIN_ID, f"keep: {ind.get('reason') or 'up to date'}")
+        else:
+            line(WARN, PLUGIN_ID, f"update to {str(ind.get('latest', ''))[:12]}")
+            if not dry_run:
+                res = api("POST", f"/plugins/{PLUGIN_ID}/update")
+                if res.get("status") == "awaiting_consent" and not consent(res, have[PLUGIN_ID].get("requested", spec)):
+                    return
+    else:
+        line(OK, PLUGIN_ID, f"keep: installed at {str(have[PLUGIN_ID].get('pin', ''))[:12]}")
+    if dry_run:
+        return
+    # Crew members (the bots whose instructions carry the shared crew rules) declare it; others don't see its skills.
+    for b in manifest["bots"]:
+        if CREW_MARKER not in cr.description(b, os.path.join(ROOT, "bots"), vals):
+            continue
+        declared = {d["id"] for d in api("GET", f"/bots/{b['id']}/plugins").get("declared", [])}
+        if PLUGIN_ID not in declared:
+            api("PUT", f"/bots/{b['id']}/plugins", {"declared": sorted(declared | {PLUGIN_ID})})
+            line(OK, b["id"], f"declares {PLUGIN_ID}")
+
+
+def install(dry_run, routines_off=False, update=False):
+    import crew_render as cr
+    manifest = json.load(open(os.path.join(ROOT, "crew.json")))
+    vals = cr.values()
+    cat = api("GET", "/bots")
+    live = {b["id"]: b for b in cat.get("bots", [])}
+    have_groups = {g["id"] for g in cat.get("groups", [])}
+    title = "Update" if update else "Install"
+    print(title + (" (dry run: nothing changes)" if dry_run else "") + (" with every routine switched off" if routines_off else ""))
+    changed, pending = 0, load_pending()
+    for b in manifest["bots"]:
+        desc = cr.description(b, os.path.join(ROOT, "bots"), vals)
+        mine = "overrides/" + b["role"] + ".md" if os.path.exists(os.path.join(ROOT, "overrides", b["role"] + ".md")) else None
+        if b["id"] in live:
+            # SnowBots trims what it saves, so trailing whitespace never counts as a difference.
+            have_desc = (live[b["id"]].get("description") or "").strip()
+            same = have_desc == desc.rstrip()
+            if have_desc == STAND_IN and not dry_run:  # an install that stopped before writing the full text
+                pending[b["id"]] = desc
+                save_pending(pending)
+                line(WARN, b["id"], f"already there with the stand-in: full instructions ({len(desc):,} characters) still to write")
+                ensure_routines("bots", b["id"], b["routines"], vals, routines_off)
+                continue
+            if not update or same:
+                made = 0 if (update or dry_run) else ensure_routines("bots", b["id"], b["routines"], vals, routines_off)
+                line(OK, b["id"], "keep: already there" + ("" if same or not update else ", instructions differ")
+                     + (f"; added {made} missing routine(s)" if made else ""))
+                continue
+            line(WARN, b["id"], "update instructions" + (f" (from {mine})" if mine else "") + f", {len(desc):,} characters")
+            if not dry_run:
+                try:
+                    api("PATCH", f"/bots/{b['id']}", {"description": desc})
+                    pending.pop(b["id"], None)
+                except RuntimeError as e:
+                    if not too_long(e):
+                        raise
+                    pending[b["id"]] = desc
+                    save_pending(pending)
+            changed += 1
+            continue
+        if update:
+            line(NO, b["id"], "missing: run ./setup install first")
+            continue
+        line(WARN, b["id"], f"create: {b['name']}, {b.get('harness')} {b.get('model') or 'default model'}"
+             + (f", your {mine}" if mine else "") + f", {len(desc):,} characters, {len(b['routines'])} routine(s)")
+        if dry_run:
+            continue
+        body = {k: b[k] for k in BOT_FIELDS if b.get(k) is not None}
+        body["description"] = desc
+        try:
+            api("POST", "/bots", body)
+        except RuntimeError as e:
+            if not too_long(e):
+                raise
+            api("POST", "/bots", dict(body, description=STAND_IN))
+            pending[b["id"]] = desc
+            save_pending(pending)  # now, so a later failure can't lose it
+        ensure_routines("bots", b["id"], b["routines"], vals, routines_off)
+        line(OK, b["id"], "created")
+        changed += 1
+    g = manifest.get("group")
+    if g and not update:
+        if g["id"] in have_groups:
+            made = 0 if dry_run else ensure_routines("groups", g["id"], g["routines"], vals, routines_off)
+            line(OK, g["id"], "keep: already there" + (f"; added {made} missing routine(s)" if made else ""))
+        else:
+            outside = [b["name"] for b in manifest["bots"] if b["id"] not in {m["botId"] for m in g["members"]}]
+            line(WARN, g["id"], f"create: the crew's room, {len(g['members'])} members, {len(g['routines'])} routine(s)"
+                 + (f" ({', '.join(outside)} work in their own conversations)" if outside else ""))
+            if not dry_run:
+                api("POST", "/groups", {k: g[k] for k in ("id", "name", "description", "color", "icon", "members") if g.get(k) is not None})
+                ensure_routines("groups", g["id"], g["routines"], vals, routines_off)
+                line(OK, g["id"], "created")
+            changed += 1
+    ensure_plugin(manifest, vals, dry_run, update)
+    if SCRIPT_PROPOSALS:
+        print("\nApprove in SnowBots (each runs a command on a schedule, so SnowBots asks you first):"
+              + "".join(f"\n  - {p}" for p in SCRIPT_PROPOSALS))
+    if pending and not dry_run:
+        save_pending(pending)
+        print()
+        finish()
+    if update and changed and not dry_run:
+        print("\nNew instructions reach new chats only: chats already open keep what they started with.")
+    if not changed and not pending and not PLUGIN_CHANGED:
+        print("\nNothing to do.")
+
+
+# ---------- the local floor and the publisher ----------
+
+LABEL = os.environ.get("FACTORY_LABEL", "com.snowflake.southern-harvest-factory")
+PROTECTED = ("Desktop", "Documents", "Downloads")  # macOS keeps background jobs out of these folders
+
+
+def agents(port):
+    py = "/usr/bin/python3"  # the Mac's own Python: always there, and enough for the floor and the publisher
+    path = ":".join(["/opt/homebrew/bin", "/usr/local/bin", os.path.expanduser("~/.local/bin"),
+                     os.path.expanduser("~/.snowbots/cli/current/runtime"), "/usr/bin", "/bin"])
+    logs = os.path.expanduser("~/Library/Logs")
+    floor_job = {"label": f"{LABEL}.floor", "args": [py, "-u", "factory/server.py"],
+                 "env": {"FACTORY_PORT": str(port), "PATH": path}, "log": os.path.join(logs, f"{LABEL}.floor.log")}
+    return (floor_job,)
+
+
+def plist(job):
+    from xml.sax.saxutils import escape as x
+    args = "".join(f"<string>{x(a)}</string>" for a in job["args"])
+    env = "".join(f"<key>{x(k)}</key><string>{x(v)}</string>" for k, v in job["env"].items())
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{x(job['label'])}</string>
+  <key>ProgramArguments</key><array>{args}</array>
+  <key>WorkingDirectory</key><string>{x(ROOT)}</string>
+  <key>EnvironmentVariables</key><dict>{env}</dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>{x(job['log'])}</string>
+  <key>StandardErrorPath</key><string>{x(job['log'])}</string>
+</dict></plist>
+"""
+
+
+def plist_path(label):
+    return os.path.expanduser(f"~/Library/LaunchAgents/{label}.plist")
+
+
+def launchctl(*args):
+    return run(["launchctl", *args], timeout=30)
+
+
+def port_owner(port):
+    r = run(["lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-Fpc"], timeout=15)
+    names = [l[1:] for l in r.stdout.splitlines() if l.startswith("c")]
+    return names[0] if names else None
+
+
+def floor(args):
+    import time
+    import urllib.request
+    uid = os.getuid()
+    opt = lambda name: next((a.split("=", 1)[1] for a in args if a.startswith(f"--{name}=")), "")
+    port = int(opt("port") or fc.load()["factory"].get("local_port") or 8790)
+    jobs = agents(port)
+    home = os.path.expanduser("~")
+    if "--remove" in args:
+        for j in jobs:
+            launchctl("bootout", f"gui/{uid}/{j['label']}")
+            if os.path.exists(plist_path(j["label"])):
+                os.unlink(plist_path(j["label"]))
+            line(OK, j["label"], "stopped and removed")
+        return
+    if "--status" in args:
+        for j in jobs:
+            r = launchctl("print", f"gui/{uid}/{j['label']}")
+            state = next((l.split("=", 1)[1].strip() for l in r.stdout.splitlines() if l.strip().startswith("state =")), None)
+            line(OK if state == "running" else NO, j["label"], state or "not installed")
+        return
+    under = next((d for d in PROTECTED if ROOT == os.path.join(home, d) or ROOT.startswith(os.path.join(home, d) + "/")), None)
+    if under:
+        sys.exit(f"The pack is under ~/{under}, and macOS doesn't let background jobs read that folder.\n"
+                 "Move it (for example to ~/factory), then run ./setup floor again.")
+    owner = port_owner(port)
+    mine = launchctl("print", f"gui/{uid}/{jobs[0]['label']}").returncode == 0
+    if owner and not mine:
+        sys.exit(f"Port {port} is already taken by {owner}. Stop it, or pick another port with --port=<n>.")
+    want = list(jobs)
+    print("The local floor (it starts at login and restarts if it stops; macOS LaunchAgent)")
+    os.makedirs(os.path.expanduser("~/Library/LaunchAgents"), exist_ok=True)
+    for j in want:
+        with open(plist_path(j["label"]), "w") as f:
+            f.write(plist(j))
+        launchctl("bootout", f"gui/{uid}/{j['label']}")
+        r = launchctl("bootstrap", f"gui/{uid}", plist_path(j["label"]))
+        if r.returncode:
+            sys.exit(f"launchctl couldn't start {j['label']}: {(r.stderr or r.stdout).strip()[:300]}")
+        line(OK, j["label"], "started, log " + j["log"].replace(home, "~"))
+    for _ in range(20):  # the floor answers within a few seconds
+        try:
+            urllib.request.urlopen(f"http://127.0.0.1:{port}/healthz", timeout=2).read()
+            line(OK, "local floor", f"http://localhost:{port}")
+            break
+        except Exception:
+            time.sleep(1)
+    else:
+        line(NO, "local floor", f"not answering on port {port} yet: see " + jobs[0]["log"].replace(home, "~"))
+
+def check():
+    """The checks and factory.toml. Returns True when everything install needs is there."""
+    ok, login = prerequisites()
+    print()
+    if os.path.exists(fc.path()) and "--reconfigure" not in ARGS:
+        print(f"Keeping {fc.path()} (pass --reconfigure to write it again).")
+    else:
+        write_config(login)
+    fc._cache = None
+    missing = fc.missing()
+    if missing or not ok:
+        print("\nNot ready yet:" + "".join(f"\n  - {m}" for m in missing) + ("" if ok else "\n  - fix the ✗ items above"))
+        return False
+    return True
+
+
+def everything():
+    if not check():
+        print("Result: not-ready")
+        sys.exit(1)
+    print()
+    dry = "--dry-run" in ARGS
+    install(dry, routines_off="--routines-off" in ARGS)
+    if dry:
+        print("Result: dry-run (nothing changed)")
+        return
+    floor_ok = True
+    if "--no-floor" not in ARGS and sys.platform == "darwin":
+        print()
+        try:
+            floor([])
+        except SystemExit as e:  # the crew is installed either way; say what stopped the floor
+            floor_ok = False
+            line(NO, "floor", str(e.code or "didn't start"))
+    print("\nWhat's left for you:")
+    steps = []
+    if NEEDS_YES:
+        steps.append("Agree to the crew's skills plugin, then run ./setup --yes")
+    if SCRIPT_PROPOSALS:
+        steps.append("In SnowBots, approve the routine card(s) listed above (SnowBots asks before it schedules a command)")
+    if not floor_ok:
+        steps.append("Fix the floor (see ✗ above), then run ./setup floor")
+    steps.append("Confirm the Snowflake role names in factory.toml [snowflake] exist, and that the work repo's local path is right")
+    steps.append("Start the first ticket: in SnowBots' PR crew conversation, post `@crew-triage go SLS-19` (Act 1)")
+    print("".join(f"\n  {i}. {t}" for i, t in enumerate(steps, 1)).lstrip("\n"))
+    print("Result: " + ("needs-yes" if NEEDS_YES else "ready"))
+    if NEEDS_YES:
+        sys.exit(2)
+
+
+def main():
+    args = ARGS
+    if args[:1] in (["-h"], ["--help"]):
+        print(__doc__)
+        return
+    if args[:1] == ["floor"]:
+        floor(args[1:])
+        return
+    if args[:1] == ["finish"]:
+        finish()
+        return
+    if args[:1] in (["install"], ["update"]):
+        install("--dry-run" in args, routines_off="--routines-off" in args, update=args[0] == "update")
+        return
+    if args[:1] == ["check"]:
+        if not check():
+            print("Result: not-ready")
+            sys.exit(1)
+        print("\nEverything install needs is there. Next: ./setup (or ./setup install --dry-run to preview)")
+        print("Result: ready")
+        return
+    everything()
+
+
+if __name__ == "__main__":
+    main()

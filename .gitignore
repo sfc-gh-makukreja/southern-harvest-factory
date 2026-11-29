@@ -1,0 +1,30 @@
+# Your own data: the crew writes these as it works. They never go in the pack.
+/tmp-*/
+/queue/*
+!/queue/.gitkeep
+/scout/
+/tmp-drafts/
+/.scai/
+/transcripts/
+/notes/
+/plans/
+/overrides/
+/factory.toml
+*.log
+
+# The Factory's local state and build output
+/factory/*.jsonl
+/factory/pr-state.json
+/factory/last-stations.json
+/factory/.deployed-index.sha1
+/factory/.venv/
+/factory/vendor/
+
+# Tooling
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+/.setup-pending.json
+/factory/.deployed-spcs.sha1
+.look/

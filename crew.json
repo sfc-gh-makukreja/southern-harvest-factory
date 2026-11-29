@@ -1,0 +1,301 @@
+{
+ "_doc": "Written for the Southern Harvest demo; setup creates the crew from it. Role text is in bots/.",
+ "bots": [
+  {
+   "id": "crew-coder",
+   "name": "Coder",
+   "title": "Writes the SQL/YAML changes",
+   "harness": "claude",
+   "model": "opus[1m]",
+   "color": "emerald",
+   "icon": "code",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "coder",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": []
+  },
+  {
+   "id": "crew-customer-service",
+   "name": "Customer Service",
+   "title": "Fixes PRs that come back",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "fuchsia",
+   "icon": "bot-squircle",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "customer-service",
+   "preamble": "",
+   "sharedRules": false,
+   "roleTrail": "",
+   "routines": [
+    {
+     "name": "feedback-pass-every-10-min",
+     "title": "Feedback pass (every 10 min)",
+     "kind": "prompt",
+     "schedule": "*/10 * * * *",
+     "timeZone": "{{TZ}}",
+     "prompt": "feedback pass",
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "id": "dispatcher",
+   "name": "Dispatcher",
+   "title": "Pulls SLS tickets, keeps Jira",
+   "harness": "cortex",
+   "color": "rose",
+   "icon": "bot-hex",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "dispatcher",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": "base",
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": []
+  },
+  {
+   "id": "field-engineer",
+   "name": "Field Engineer",
+   "title": "Checks PROD health and consumption after deploy",
+   "harness": "cortex",
+   "color": "yellow",
+   "icon": "bot-pebble",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "field-engineer",
+   "preamble": "",
+   "sharedRules": false,
+   "roleTrail": "",
+   "routines": []
+  },
+  {
+   "id": "filer",
+   "name": "Filer",
+   "title": "Files SLS tickets",
+   "harness": "cortex",
+   "color": "cyan",
+   "icon": "bot-diamond",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "filer",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": "base",
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": []
+  },
+  {
+   "id": "floor-manager",
+   "name": "Floor Manager",
+   "title": "Keeps the floor moving",
+   "harness": "cortex",
+   "color": "lime",
+   "icon": "bot-hex",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "floor-manager",
+   "preamble": "",
+   "sharedRules": false,
+   "roleTrail": "",
+   "routines": [
+    {
+     "name": "floor-walk",
+     "title": "Floor walk",
+     "kind": "script",
+     "schedule": "*/10 {{HOURS}} * * {{DAYS}}",
+     "timeZone": "{{TZ}}",
+     "prompt": "",
+     "command": "{{ROOT_TILDE}}/bin/floor-check",
+     "timeout": 300000,
+     "wakePattern": "marker",
+     "enabled": true
+    }
+   ]
+  },
+  {
+   "id": "crew-librarian",
+   "name": "Librarian",
+   "title": "Keeps runbooks and playbooks in docs/",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "sky",
+   "icon": "book",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "librarian",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": [
+    {
+     "name": "docs-pass",
+     "title": "Docs pass",
+     "schedule": "0 8 * * {{DAYS}}",
+     "timeZone": "{{TZ}}",
+     "prompt": "Docs pass (see 'A docs pass' in your instructions). If nothing new, reply 'nothing new' and stop.",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "id": "crew-pr-bot",
+   "name": "PR Bot",
+   "title": "Opens reviewable PRs",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "violet",
+   "icon": "git",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "pr-bot",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n",
+   "crewTrail": "",
+   "routines": []
+  },
+  {
+   "id": "reviewer",
+   "name": "Reviewer",
+   "title": "PR Reviewer",
+   "harness": "claude",
+   "model": "opus[1m]",
+   "color": "rose",
+   "icon": "bot-round",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "reviewer",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": []
+  },
+  {
+   "id": "crew-scout",
+   "name": "Scout",
+   "title": "Finds consumption opportunities",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "amber",
+   "icon": "search",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "scout",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": "base",
+   "roleTrail": "\n\n",
+   "crewTrail": "",
+   "routines": [
+    {
+     "name": "weekly-scan",
+     "title": "Weekly consumption scan",
+     "schedule": "0 7 * * 1",
+     "timeZone": "{{TZ}}",
+     "prompt": "Run a consumption scan (see your instructions and the scout-consumption-opportunities skill). First line of your reply: the cards you wrote.",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "id": "crew-triage",
+   "name": "Triage",
+   "title": "Ticket → brief",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "slate",
+   "icon": "search",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "triage",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": [
+    {
+     "name": "groom-pass",
+     "title": "Groom pass",
+     "kind": "prompt",
+     "schedule": "10,40 {{HOURS}} * * {{DAYS}}",
+     "timeZone": "{{TZ}}",
+     "prompt": "groom pass",
+     "enabled": false
+    }
+   ]
+  },
+  {
+   "id": "crew-verifier",
+   "name": "Verifier",
+   "title": "Runs checks in DEV then TEST",
+   "harness": "claude",
+   "model": "sonnet[1m]",
+   "color": "amber",
+   "icon": "check",
+   "permissionMode": "bypass",
+   "notify": true,
+   "role": "verifier",
+   "preamble": "Shared files for the Southern Harvest crew live in {{ROOT}}: role instructions in bots/, playbooks in skills/. The work repo is {{REPO}} (local {{REPO_LOCAL}}); tickets are Jira project {{JIRA_PROJECT}} (label {{JIRA_LABEL}}); Snowflake is connection {{SF_CONN}} with DEV/TEST/PROD databases. Ask before anything outward-facing.\n\n",
+   "sharedRules": true,
+   "roleTrail": "\n\n\n",
+   "crewTrail": "",
+   "routines": []
+  }
+ ],
+ "group": {
+  "id": "pr-crew",
+  "name": "Southern Harvest crew",
+  "description": "Jira SLS ticket to verified PR: Triage → Coder → Reviewer → Verifier (DEV then TEST) → PR Bot, then a human merges and the deployer applies to PROD; Field Engineer checks PROD after.",
+  "color": "slate",
+  "icon": "users",
+  "members": [
+   {
+    "botId": "crew-triage",
+    "lead": true
+   },
+   {
+    "botId": "crew-coder",
+    "lead": false
+   },
+   {
+    "botId": "reviewer",
+    "lead": false
+   },
+   {
+    "botId": "crew-verifier",
+    "lead": false
+   },
+   {
+    "botId": "crew-pr-bot",
+    "lead": false
+   },
+   {
+    "botId": "crew-librarian",
+    "lead": false
+   },
+   {
+    "botId": "dispatcher",
+    "lead": false
+   }
+  ],
+  "routines": [
+   {
+    "name": "dispatch-pass",
+    "title": "Dispatch pass",
+    "schedule": "*/30 {{HOURS}} * * {{DAYS}}",
+    "timeZone": "{{TZ}}",
+    "prompt": "@dispatcher dispatch pass",
+    "enabled": false,
+    "runnerBotId": "dispatcher"
+   }
+  ]
+ }
+}

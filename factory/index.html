@@ -1,0 +1,2280 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CoWork Software Factory</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+:root {
+  --bg: #efede7; --floor: #e6e3da; --floor-grid: rgba(0,0,0,.045); --panel: #ffffff; --panel-2: #f8f7f3;
+  --ink: #1c1d1f; --ink-2: #55585e; --ink-3: #8a8d93; --line: #dedbd2;
+  --belt: #4a4d55; --belt-edge: #33353b; --roller: #7c808a; --rail: #b9b5aa;
+  --cell: rgba(255,255,255,.72); --cell-line: #d6d2c7; --hazard: #e8b33a;
+  --crate: #ebeae6; --crate-edge: #dcdad4; --crate-ink: var(--ink);
+  --accent: #2a6fdb; --accent-soft: #e6eefc;
+  --live: #1f9d55; --live-soft: #e3f5ea; --warn: #b7791f; --warn-soft: #fbf0dc; --bad: #c2412d; --bad-soft: #fbe6e2;
+  --shadow: 0 1px 2px rgba(20,20,20,.06), 0 2px 8px rgba(20,20,20,.05);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --roof: #c9c5bb; --skylight: #cfe2f6; --stack: #a9a59b; --stack-cap: #8f8b82; --roof-band: #8f8b82; --sign: #f6f4ef; --smoke: #d9d6cf;
+  --wood: #c48a4c; --wood-top: #a8713a; --door: #d6d3cb; --door-line: #b9b5ab;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121315; --floor: #17181b; --floor-grid: rgba(255,255,255,.035); --panel: #1c1d20; --panel-2: #222327;
+    --ink: #ecedef; --ink-2: #a9acb3; --ink-3: #757981; --line: #2d2f34;
+    --belt: #2b2d33; --belt-edge: #0e0f11; --roller: #50535c; --rail: #3a3c42;
+    --cell: rgba(34,35,39,.85); --cell-line: #303238; --hazard: #c9952a;
+    --crate: #2b2c30; --crate-edge: #3a3c42; --crate-ink: var(--ink);
+    --accent: #6ea2ff; --accent-soft: #1d2a42;
+    --live: #4cc785; --live-soft: #173326; --warn: #e0a84a; --warn-soft: #3a2d17; --bad: #f07a66; --bad-soft: #3d1f1a;
+    --shadow: 0 1px 2px rgba(0,0,0,.4);
+    --roof: #303237; --skylight: #26354a; --stack: #44464d; --stack-cap: #55585f; --roof-band: #24262a; --sign: #a9acb3; --smoke: #5a5d64;
+    --wood: #8a5f33; --wood-top: #6f4b28; --door: #3a3c42; --door-line: #2b2d32;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+
+/* header */
+header { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid var(--line);
+  background: var(--panel); position: sticky; top: 0; z-index: 20; flex-wrap: wrap; }
+h1 { font-size: 17px; margin: 0; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.livedot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); }
+.livedot.on { background: var(--live); animation: ping 2s infinite; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--live) 60%, transparent); } 100% { box-shadow: 0 0 0 7px transparent; } }
+nav { display: flex; gap: 2px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
+nav a { text-decoration: none; padding: 4px 11px; border-radius: 6px; color: var(--ink-2); font-weight: 500; }
+nav a[aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.sub { color: var(--ink-3); font-size: 12px; white-space: nowrap; }
+.localtag { display: none; font-size: 11px; font-weight: 600; color: var(--accent); background: var(--accent-soft); border-radius: 10px; padding: 1px 8px; }
+body.local .localtag { display: inline-block; }
+.wq .sub, .confirm .sub, .deskq .sub { white-space: normal; }
+.kpis { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.kpi { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; display: flex; gap: 6px; align-items: baseline; white-space: nowrap; }
+.kpi b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.kpi span { color: var(--ink-2); font-size: 12px; }
+.kpi.warn b { color: var(--warn); }
+.kpi.live b { color: var(--live); }
+.owner-chip { font-size: 12px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--line); border-radius: 10px; padding: 2px 9px; white-space: nowrap; }
+.tenant-banner { margin: 10px 20px 0; padding: 8px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); font-size: 13px; }
+.tenant-banner a { color: var(--accent); }
+.tenant-banner code { font: 12px var(--mono); background: var(--panel); padding: 1px 5px; border-radius: 4px; }
+/* the setup panel: a new user's checklist, from first visit to first PR (phase 3 of SLS-nn) */
+.setup { margin: 12px 0 0; padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px 26px; }
+.hdr-setup { margin-left: auto; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 4px 11px;
+  color: var(--ink-2); font: 500 13px/1.4 inherit; font-family: inherit; cursor: pointer; white-space: nowrap; }
+.hdr-setup:hover { color: var(--ink); background: var(--panel); }
+.hdr-setup.todo { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.hdr-setup.warn { color: #b26a00; border-color: color-mix(in srgb, #b26a00 40%, var(--line)); }
+.hdr-setup[hidden] { display: none; }
+.setup h3 { margin: 0 0 4px; font-size: 15px; }
+.setup .lede { margin: 0 0 10px; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.setup a { color: var(--accent); }
+.setup { position: relative; }
+.setup .x { position: absolute; top: 12px; right: 14px; }
+.setup > div:last-child { padding-top: 22px; }
+.setup .linkbtn { background: none; border: 0; padding: 0; color: var(--accent); font: inherit; cursor: pointer; }
+.setup .linkbtn:hover { text-decoration: underline; }
+.checklist { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; font-size: 13px; }
+.checklist li { display: grid; grid-template-columns: 20px 1fr; gap: 6px; align-items: start; line-height: 1.4; }
+.checklist .tick { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid var(--ink-3); margin-top: 1px; display: grid; place-items: center; font-size: 10px; }
+.checklist li.done .tick { background: var(--live); border-color: var(--live); color: #fff; }
+.checklist li.warn .tick { border-color: var(--warn); color: var(--warn); }
+.checklist li.done .what { color: var(--ink-2); }
+.checklist .how { display: block; color: var(--ink-3); font-size: 12px; }
+.setup .prereq { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.setup code, .checklist code { font: 12px var(--mono); background: var(--panel-2); padding: 1px 5px; border-radius: 4px; }
+.cmd { position: relative; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 9px 74px 9px 11px;
+  font: 12px/1.55 var(--mono); white-space: pre-wrap; word-break: break-all; margin: 0 0 8px; }
+.cmd button { position: absolute; top: 6px; right: 6px; font: 600 12px -apple-system, sans-serif; padding: 4px 9px; border-radius: 6px;
+  border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; }
+.setup .fine { font-size: 12px; color: var(--ink-3); margin: 0; line-height: 1.45; }
+.setup-dialog { padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--ink);
+  width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+.setup-dialog::backdrop { background: rgba(10,12,20,.55); }
+.setup-dialog .setup { margin: 0; padding: 22px 24px; }
+.setup-dialog .setup h3 { font-size: 18px; margin-bottom: 6px; }
+.setup-dialog .x { top: 16px; right: 18px; font-size: 13px; }
+.gh-hint { margin: 10px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+@media (max-width: 760px) { .setup { grid-template-columns: 1fr; } .setup > div:last-child { padding-top: 0; } }
+.factories { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.factories a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: 8px; background: var(--panel); color: var(--ink); text-decoration: none; }
+.factories a:hover, .factories a:focus-visible { border-color: var(--accent); }
+.factories .fname { font-weight: 600; }
+.factories .fstat { color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.factories .you { color: var(--accent); font-weight: 600; font-size: 12px; margin-left: 6px; }
+.app-down { margin: 10px 20px 0; padding: 10px 14px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); border: 1px solid var(--bad); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.app-down[hidden] { display: none; }
+.app-down b { font-weight: 700; }
+.app-down .sub2 { color: var(--ink-2, inherit); opacity: .85; font-size: 12px; }
+.stale-banner { margin: 10px 20px 0; padding: 8px 12px; border-radius: 8px; background: var(--bad-soft); color: var(--bad); display: none; }
+.view { display: none; }
+.view.on { display: block; }
+.foot { padding: 4px 20px 24px; text-align: center; font-size: 12px; color: var(--ink-3); }
+.foot a { color: var(--accent); text-decoration: none; }
+.foot a:hover { text-decoration: underline; }
+.wrap { padding: 14px 20px 28px; }
+
+/* ===== bot avatar (matches SnowBots' poster face) ===== */
+.av { width: var(--s); height: var(--s); position: relative; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; isolation: isolate; }
+.av .glyph { width: 88%; height: 88%; position: relative; overflow: hidden; transform-origin: 50% 55%;
+  background: color-mix(in oklch, var(--fill) 5%, white);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%), 0 0 0 1px rgb(0 0 0 / 18%), inset 0 0 0 1px rgb(255 255 255 / 38%), inset -2px -3px 7px rgb(20 27 35 / 20%); }
+.av.v-round .glyph { border-radius: 50%; }
+.av.v-squircle .glyph { border-radius: 28%; }
+.av.v-hex .glyph { clip-path: polygon(25% 5%, 75% 5%, 98% 50%, 75% 95%, 25% 95%, 2% 50%); }
+.av.v-diamond .glyph { clip-path: polygon(50% 3%, 97% 50%, 50% 97%, 3% 50%); }
+.av.v-capsule .glyph { height: 68%; border-radius: 42% / 50%; }
+.av.v-pebble .glyph { border-radius: 46% 54% 48% 52% / 58% 42% 58% 42%; }
+.av .plate { position: absolute; inset: 0;
+  background: radial-gradient(circle at 28% 18%, rgb(255 255 255 / 78%), transparent 25%), linear-gradient(145deg, #e7e9ee 0%, #b7bbc4 50%, #8c929d 100%); }
+.av .liquid { position: absolute; left: 0; right: 0; bottom: 0; height: 48%; overflow: hidden;
+  background: linear-gradient(to bottom right, var(--g1), var(--g2));
+  box-shadow: inset 0 2px 3px rgb(255 255 255 / 32%), 0 -1px 2px color-mix(in oklch, var(--fill) 55%, white); }
+.av .wave { position: absolute; top: -9%; left: -12%; width: 124%; height: 20%; border-radius: 50%;
+  background: color-mix(in oklch, var(--fill) 70%, white); box-shadow: 0 1px 2px rgb(255 255 255 / 28%); opacity: .72; }
+.av .glass, .av .rim { position: absolute; inset: 0; z-index: 3; border-radius: inherit; pointer-events: none; }
+.av .glass { background: radial-gradient(circle at 27% 20%, rgb(255 255 255 / 72%) 0 4%, rgb(255 255 255 / 22%) 5% 14%, transparent 32%),
+  linear-gradient(112deg, rgb(255 255 255 / 16%), transparent 33% 70%, rgb(255 255 255 / 10%)); }
+.av .rim { box-shadow: inset 0 0 0 1px rgb(235 249 255 / 44%), inset 1px 1px 4px rgb(255 255 255 / 35%), inset -2px -2px 5px rgb(21 35 48 / 24%); }
+.av svg.face { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; }
+.av svg.face rect { fill: #171717; }
+.av.you .glyph { border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; }
+.av.you .glyph span { font-weight: 700; color: var(--accent); font-size: calc(var(--s) * .26); }
+/* SnowBots' working motion: its baked 3D strip stepped by CSS (styles.css .bot-avatar-sprite), or its plain fallback */
+.av .sprite { position: absolute; inset: 0; z-index: 10; pointer-events: none; background-repeat: no-repeat; background-position: 0 0;
+  background-size: calc(var(--s) * 60) var(--s); animation: bot-sprite-run 2.5s steps(60) infinite; }
+@keyframes bot-sprite-run { to { background-position: calc(var(--s) * -60) 0; } }
+.av.has-sprite .glyph { opacity: 0; }
+.av.working:not(.has-sprite) .glyph { animation: bot-fallback-working 1.8s ease-in-out infinite; }
+@keyframes bot-fallback-working { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3%) scale(1.025); } }
+@keyframes bob { 0%,100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-3px) rotate(-3deg); } 65% { transform: translateY(-1px) rotate(2.5deg); } }
+@keyframes slosh { 0%,100% { transform: translateX(-6%) rotate(-3deg); } 50% { transform: translateX(6%) rotate(3deg); } }
+@keyframes blinkEyes { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.15); } }
+.av.asleep .glyph { filter: saturate(.55); opacity: .85; }
+
+/* ===== the floor ===== */
+.floor { position: relative; background: var(--floor); border: 1px solid var(--line); border-radius: 0 0 14px 14px; overflow: hidden;
+  background-image: linear-gradient(var(--floor-grid) 1px, transparent 1px), linear-gradient(90deg, var(--floor-grid) 1px, transparent 1px);
+  background-size: 32px 32px; box-shadow: inset 0 1px 0 rgba(255,255,255,.4); }
+.floor svg.belt { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.belt .bed { fill: none; stroke: var(--belt-edge); stroke-linecap: round; stroke-linejoin: round; }
+.belt .top { fill: none; stroke: var(--belt); stroke-linecap: round; stroke-linejoin: round; }
+.belt .rollers { fill: none; stroke: var(--roller); stroke-dasharray: 2 9; stroke-linejoin: round; animation: roll 1.6s linear infinite; }
+.belt.fast .rollers { animation-duration: .35s; }
+.belt.still .rollers { animation-play-state: paused; }
+@keyframes roll { to { stroke-dashoffset: -22; } }
+.cellwrap { position: absolute; z-index: 2; }
+/* Floor Manager: walks the floor in a hard hat; stands at the ticket it's nudging */
+.fm { position: absolute; z-index: 6; left: 0; top: 0; width: 44px; height: 58px; cursor: pointer; border: 0; padding: 0; background: none;
+  transition: left 2.6s ease-in-out, top 2.6s ease-in-out; }
+.fm-body { position: relative; display: inline-block; transform-origin: 50% 100%; }
+.fm .fm-body { position: absolute; left: 2px; bottom: 0; display: block; }
+.fm.walking .fm-body { animation: run .32s ease-in-out infinite; } /* the same bouncing walk as Scout's run (user, 2026-11-19) */
+.fm.left .fm-body .av { transform: scaleX(-1); }
+.fm-body .hat { position: absolute; left: 1px; top: -9px; width: 42px; height: 22px; pointer-events: none; z-index: 2; }
+.hat .crown { fill: #facc15; stroke: #a16207; stroke-width: 1.2; }
+.hat .brim { fill: #eab308; stroke: #a16207; stroke-width: 1.2; }
+.hat .ridge { fill: none; stroke: #a16207; stroke-width: 1.2; }
+.fm .say { position: absolute; bottom: 62px; left: 0; white-space: nowrap; max-width: 240px; overflow: hidden;
+  text-overflow: ellipsis; font-size: 11px; font-weight: 600; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 2px 8px; box-shadow: var(--shadow); opacity: 0; transition: opacity .3s; pointer-events: none; }
+.fm.saying .say { opacity: 1; }
+.fm:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+@media (prefers-reduced-motion: reduce) { .fm { transition: none; } .fm.walking .fm-body { animation: none; } }
+.fm-log { list-style: none; margin: 8px 0 0; padding: 0; }
+.fm-log li { padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.fm-log .k { font-weight: 600; margin-right: 6px; }
+.fm-log .t { color: var(--ink-2); }
+.cell { position: absolute; inset: 0 0 40px 0; border-radius: 12px; border: 1px solid var(--cell-line); background: var(--cell);
+  backdrop-filter: blur(2px); box-shadow: var(--shadow); }
+.cell-head { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; gap: 10px; align-items: center; z-index: 3; }
+.cell-head .txt { min-width: 0; flex: 1; }
+.cell-name { font-weight: 650; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+.lamp { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); opacity: .5; flex-shrink: 0; display: inline-block; }
+.lamp.on { background: var(--live); opacity: 1; box-shadow: 0 0 6px var(--live); animation: blink 1.2s infinite; }
+.lamp.wait { background: var(--warn); opacity: 1; box-shadow: 0 0 6px var(--warn); }
+@keyframes blink { 50% { opacity: .35; } }
+.cell-who { color: var(--ink-3); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cell-who b { color: var(--ink-2); font-weight: 500; }
+.cell-next { color: var(--ink-3); font-size: 11.5px; margin-top: 2px; }
+.cell-next b { color: var(--ink-2); font-weight: 500; }
+.count { font-variant-numeric: tabular-nums; font-weight: 650; font-size: 13px; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 13px;
+  display: grid; place-items: center; background: var(--panel-2); border: 1px solid var(--line); }
+.count.hot { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.bay { position: absolute; left: 10px; right: 10px; bottom: 54px; top: 84px; display: flex; flex-wrap: wrap; align-content: flex-start;
+  gap: 8px; z-index: 3; overflow: hidden; padding-top: 8px; }
+.parked { position: absolute; right: 12px; top: 58px; z-index: 4; font-size: 11px; color: var(--ink-3); background: none; border: 0; cursor: pointer; padding: 0; }
+.parked:hover { color: var(--ink); text-decoration: underline; }
+.nothing { position: absolute; left: 0; right: 0; bottom: 74px; text-align: center; color: var(--ink-3); font-size: 12px; z-index: 3; }
+
+/* crates */
+.crate { width: var(--cw, 170px); height: 64px; border-radius: 6px; position: relative; cursor: pointer; flex-shrink: 0;
+  background: var(--crate); border: 1px solid var(--crate-edge); color: var(--crate-ink); box-shadow: 0 1px 2px rgba(0,0,0,.06);
+  display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 7px 9px 6px 7px; transition: transform .15s; text-align: left; }
+.crate .cbody { display: flex; flex-direction: column; justify-content: space-between; gap: 3px; min-width: 0; flex: 1; align-self: stretch; padding-top: 2px; }
+.crate .piece { width: 24px; height: 30px; flex-shrink: 0; }
+.crate .piece svg { width: 24px; height: 30px; display: block; }
+.pc-paper { fill: var(--panel); stroke: var(--ink-3); stroke-width: 1.2; }
+.pc-ink { stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; opacity: .7; }
+.pc-file { fill: var(--panel); stroke: var(--ink-3); stroke-width: 1.2; stroke-linejoin: round; } .pc-fold { fill: none; stroke: var(--ink-3); stroke-width: 1.2; stroke-linejoin: round; }
+.pc-code { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.pc-pr { fill: none; stroke: #6e40c9; stroke-width: 1; } .pc-prl { fill: none; stroke: #6e40c9; stroke-width: 1; stroke-linecap: round; stroke-linejoin: round; }
+.pc-box { fill: #f2c47a; stroke: #b07a2c; stroke-width: 1.2; } .pc-tape { stroke: #b07a2c; stroke-width: 1.3; fill: none; }
+.pc-label { fill: #fff; stroke: #b07a2c; stroke-width: .8; }
+.crate.landed .piece { animation: morph .5s ease-out; }
+@keyframes morph { 0% { transform: scale(.4) rotate(-12deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.crate:hover, .crate:focus-visible { transform: translateY(-1px); outline: none; box-shadow: 0 0 0 2px var(--accent); }
+.crate .ctitle { font-size: 12px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.crate .cmeta { display: flex; gap: 6px; align-items: baseline; font-size: 10px; color: var(--ink-3); white-space: nowrap; overflow: hidden; }
+.livedot-s { width: 6px; height: 6px; border-radius: 50%; background: var(--live); flex-shrink: 0; align-self: center; animation: blink 1.2s infinite; }
+.crate .cid { font-family: var(--mono); letter-spacing: -.02em; }
+.crate .ctag { overflow: hidden; text-overflow: ellipsis; }
+.crate .flag { position: absolute; right: -4px; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--warn); color: #fff;
+  font-size: 9px; font-weight: 800; display: grid; place-items: center; box-shadow: 0 0 0 2px var(--panel); }
+.crate.idle { opacity: .55; filter: grayscale(.4); }
+.crate.flagged { box-shadow: inset 3px 0 0 var(--warn); }
+.dstatus { margin: 10px 0 4px; font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+.dstatus.on { color: var(--live); font-weight: 600; }
+.fyi-box { margin: 8px 0 4px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 8px 10px; font-size: 12.5px; }
+.fyi-box summary { cursor: pointer; color: var(--ink-2); font-weight: 600; }
+.fyi-box .dw-qs { padding: 8px 0 0 20px; }
+.fyi-box .dw-qs li::marker { color: var(--ink-3); }
+.fyi-box .dw-note { padding: 6px 0 0; }
+.drawer-wait-box { margin: 10px 0 4px; border-radius: 8px; background: var(--warn-soft); padding-bottom: 8px; }
+.drawer-wait-box .drawer-wait { margin: 0; }
+.dw-qs { margin: 0; padding: 0 12px 0 30px; display: grid; gap: 8px; font-size: 12.5px; }
+.dw-qs li::marker { color: var(--warn); font-weight: 650; }
+.dw-qs .q { color: var(--ink); font-weight: 550; line-height: 1.4; }
+.dw-qs .d { color: var(--ink-2); line-height: 1.4; margin-top: 2px; }
+.dw-qs .d span { color: var(--ink-3); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; margin-right: 4px; }
+.dw-note { padding: 8px 12px 0; white-space: normal; }
+.drawer-wait { align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 4px; padding: 8px 10px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-weight: 600; font-size: 12.5px; }
+.more-tile { width: var(--cw, 170px); height: 64px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font: inherit; font-size: 13px; font-weight: 600;
+  color: var(--ink-2); background: transparent; border: 1px dashed var(--ink-3); border-radius: 8px; cursor: pointer; }
+.more-tile:hover { color: var(--ink); background: var(--panel); }
+.crate.more { background: none; border-style: dashed; box-shadow: none; color: var(--ink-2); align-items: center; justify-content: center; font-size: 12px; cursor: default; }
+.crate.more::before { display: none; }
+.crate.hidden-for-flight { visibility: hidden; }
+.crate.landed { animation: land .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes land { 0% { transform: scale(.6) translateY(-8px); } 100% { transform: none; } }
+.flyer { position: absolute; z-index: 15; pointer-events: none; margin: 0; }
+.flyer.crate { box-shadow: 0 10px 18px rgba(0,0,0,.2), 0 0 0 2px var(--accent); }
+.flytag { position: absolute; z-index: 16; pointer-events: none; font-size: 11px; background: var(--ink); color: var(--panel); padding: 2px 7px; border-radius: 10px; white-space: nowrap; }
+
+/* the plant: order desk outside, factory floor inside */
+.plant { display: grid; grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
+.orderdesk { position: relative; padding-right: 14px; height: calc(var(--belt-y, 301px) + 14px); display: flex; flex-direction: column; justify-content: flex-end; }
+.desk { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px 12px 10px 10px;
+  box-shadow: var(--shadow); padding: 18px 12px 12px; display: flex; flex-direction: column; gap: 12px; }
+.desk-roof { position: absolute; left: -1px; right: -1px; top: -1px; height: 8px; border-radius: 12px 12px 0 0;
+  background: repeating-linear-gradient(90deg, var(--accent) 0 14px, color-mix(in srgb, var(--accent) 35%, var(--panel)) 14px 28px); }
+.desk-head { display: flex; gap: 9px; align-items: center; }
+.desk-head .txt { min-width: 0; }
+.desk-head .cell-who { white-space: normal; }
+.desk-stats { margin: 0; display: grid; gap: 5px; }
+.orderdesk .desk, .shipdock.beside .desk { margin-bottom: 36px; }
+.desk-stats div { display: flex; justify-content: space-between; gap: 8px; }
+.desk-stats dt { color: var(--ink-2); }
+.desk-stats dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.linkish { background: none; border: 0; padding: 0; color: var(--warn); font-weight: 650; cursor: pointer; text-decoration: underline; }
+/* a short belt from the desk through the factory's wall */
+.orderdesk::after { content: ""; position: absolute; right: -2px; width: 16px; height: 26px; top: calc(var(--belt-y, 301px) - 13px);
+  background: var(--belt); border-top: 3px solid var(--belt-edge); border-bottom: 3px solid var(--belt-edge); }
+@media (max-width: 760px) {
+  .plant { grid-template-columns: 1fr; }
+  .orderdesk { padding: 0 0 12px; height: auto !important; }
+  .orderdesk .desk { margin-bottom: 0 !important; }
+  .desk { height: auto; }
+  .orderdesk::after { display: none; }
+}
+
+.runner { position: absolute; z-index: 16; pointer-events: none; }
+.runner .av .glyph { animation: run .32s ease-in-out infinite; }
+.runner.back .av { transform: scaleX(-1); }
+@keyframes run { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-5px) rotate(4deg); } }
+
+.plant { position: relative; }
+.shipdock { grid-column: 1 / -1; margin-top: 14px; }
+.shipdock.beside { position: absolute; left: 0; width: 196px; padding-right: 14px; margin: 0; }
+.shipdock .desk { height: auto; }
+.shipdock.beside { height: calc(var(--belt-y, 279px) + 14px); display: flex; flex-direction: column; justify-content: flex-end; }
+.shipdock.beside .desk { gap: 9px; }
+.shipdock:not(.beside) .desk { min-height: 0; }
+.shipdock.beside::after { content: ""; position: absolute; right: -2px; width: 16px; height: 26px; top: calc(var(--belt-y, 279px) - 13px);
+  background: var(--belt); border-top: 3px solid var(--belt-edge); border-bottom: 3px solid var(--belt-edge); }
+.dock-roof { background: repeating-linear-gradient(90deg, var(--live) 0 14px, color-mix(in srgb, var(--live) 35%, var(--panel)) 14px 28px); }
+.dock-ico { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 700;
+  color: var(--live); background: var(--live-soft); flex-shrink: 0; }
+.linkish.ok { color: var(--live); }
+.dock-list { display: grid; gap: 6px; }
+.dock-row { text-align: left; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; cursor: pointer; display: grid; gap: 3px; }
+.dock-row:hover { border-color: var(--ink-3); }
+.dock-row .t { font-size: 11.5px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dock-row .m { font-size: 10.5px; color: var(--ink-3); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 760px) { .shipdock.beside { position: static; width: auto; padding: 0; margin-top: 14px; } .shipdock.beside::after { display: none; } }
+
+/* building: roof over the floor */
+.building { min-width: 0; }
+.roof { position: relative; height: 66px; margin-bottom: -1px; }
+.roof svg { display: block; overflow: visible; }
+.roof .shell { fill: var(--roof); }
+.roof .sky { fill: var(--skylight); }
+.roof .stack { fill: var(--stack); }
+.roof .stack-cap { fill: var(--stack-cap); }
+.roof .band { fill: var(--roof-band); }
+.roof .sign { fill: var(--sign); font-size: 11px; font-weight: 650; letter-spacing: .14em; text-transform: uppercase; text-anchor: middle; dominant-baseline: middle; }
+.puff { position: absolute; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--smoke); opacity: 0; animation: puff 3.2s ease-out infinite; }
+.puff.p2 { animation-delay: 1.1s; } .puff.p3 { animation-delay: 2.2s; } .puff.p4 { top: 10px; animation-delay: .5s; } .puff.p5 { top: 10px; animation-delay: 1.9s; }
+@keyframes puff { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15% { opacity: .85; } 100% { transform: translate(14px, -34px) scale(2.1); opacity: 0; } }
+.roof.idle .puff { animation-duration: 7s; }
+.roof.idle .puff.p2, .roof.idle .puff.p3, .roof.idle .puff.p5 { display: none; }
+
+/* order desk counter */
+.counter { position: relative; margin: 10px -12px -12px; height: 62px; }
+.counter .clerk { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); transform-origin: 50% 100%; transition: transform .45s ease-in, opacity .45s ease-in; }
+.counter .clerk.out { transform: translateX(-50%) translateY(30px) scale(.3); opacity: 0; } /* ducked under the desk while Scout runs an order */
+@media (prefers-reduced-motion: reduce) { .counter .clerk { transition: none; } }
+.countertop { position: absolute; left: 0; right: 0; top: 32px; height: 8px; background: var(--wood-top); border-radius: 2px; }
+.counterfront { position: absolute; left: 6px; right: 6px; top: 40px; bottom: 0; background: var(--wood);
+  border-radius: 0 0 9px 9px; background-image: repeating-linear-gradient(90deg, transparent 0 46px, rgba(0,0,0,.08) 46px 48px); }
+.counter .tray { position: absolute; left: 14px; top: 14px; }
+.counter .bell { position: absolute; right: 16px; top: 11px; transform-origin: 50% 90%; }
+.counter .bell.go { animation: ring .5s ease-in-out 3; }
+@keyframes ring { 25% { transform: rotate(-14deg); } 75% { transform: rotate(14deg); } }
+.counter .paper { fill: var(--panel); stroke: var(--ink-3); stroke-width: .8; }
+.counter .trayfill { fill: var(--stack); }
+.counter .bellb { fill: #e0a63a; } .counter .bellk { fill: #9a6a1c; }
+
+/* shipping dock front */
+.dockfront { display: flex; align-items: flex-end; gap: 10px; margin: 2px -12px -12px; padding: 10px 12px 0; height: 92px; border-top: 1px solid var(--line); }
+.doorframe { width: 58px; height: 82px; flex-shrink: 0; border: 3px solid var(--stack); border-bottom: 0; border-radius: 4px 4px 0 0; overflow: hidden; background: var(--belt); }
+.rolldoor { width: 100%; height: 100%; background: repeating-linear-gradient(180deg, var(--door) 0 6px, var(--door-line) 6px 7px); }
+.rolldoor.go { animation: rollup 1.6s ease-in-out; }
+@keyframes rollup { 0% { transform: translateY(0); } 40%, 60% { transform: translateY(-82%); } 100% { transform: translateY(0); } }
+.parcels { display: flex; flex-wrap: wrap-reverse; gap: 6px 6px; width: 84px; align-content: flex-start; margin-bottom: 2px; }
+.parcels .parcel { width: 24px; height: 30px; background: none; border: 0; padding: 0; border-radius: 3px; animation: none; }
+.parcels .parcel .piece, .parcels .parcel .piece svg { width: 24px; height: 30px; display: block; }
+.parcels .parcel.new { animation: drop .4s ease-out backwards; animation-delay: calc(var(--k) * 60ms); }
+.parcel { display: grid; place-items: center; text-decoration: none; cursor: pointer; transition: transform .12s; }
+.parcel:hover, .parcel:focus-visible { transform: translateY(-2px); outline: 2px solid var(--accent); outline-offset: 1px; }
+.parcel-more { font-size: 10px; font-weight: 650; color: var(--ink-3); align-self: center; }
+.parcel { width: 20px; height: 15px; border-radius: 2px; background: #f2c47a; border: 1px solid #b07a2c;
+  background-image: linear-gradient(90deg, transparent 8px, rgba(176,122,44,.45) 8px 10px, transparent 10px); animation: drop .4s ease-out backwards; animation-delay: calc(var(--k) * 60ms); }
+@keyframes drop { from { transform: translateY(-10px); opacity: 0; } }
+
+/* station props */
+.prop { width: 64px; height: 44px; flex-shrink: 0; opacity: .9; }
+.prop svg { width: 64px; height: 44px; display: block; overflow: visible; }
+.prop .p-paper { fill: var(--panel); stroke: var(--ink-3); stroke-width: 1; }
+.prop .p-ink { stroke: var(--ink-3); stroke-width: 1.6; stroke-linecap: round; fill: none; opacity: .7; }
+.prop .p-faint { fill: var(--line); }
+.prop .p-metal { fill: var(--stack); } .prop .p-metalf { fill: var(--ink-2); }
+.prop .p-blue { fill: #cfe3f7; stroke: #378add; stroke-width: 1; } .prop .p-bline { stroke: #fff; stroke-width: 1.4; fill: none; }
+.prop .p-glass { fill: color-mix(in srgb, var(--panel) 40%, transparent); stroke: var(--ink-2); stroke-width: 2.4; }
+.prop .p-handle { stroke: var(--ink-2); stroke-width: 3.4; stroke-linecap: round; }
+.prop .p-screen { fill: #24262b; stroke: var(--stack); stroke-width: 1; }
+.prop .chk { stroke: #1d9e75; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.prop .gauge { stroke: var(--line); stroke-width: 4; fill: none; } .prop .gauge-ok { stroke: #1d9e75; stroke-width: 4; fill: none; }
+.prop .needle { stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
+.prop .p-box { fill: #f2c47a; stroke: #b07a2c; } .prop .p-tape { stroke: #b07a2c; stroke-width: 1.4; fill: none; }
+.prop .p-label { fill: #fff; stroke: #b07a2c; stroke-width: .8; }
+.prop .p-stamp { fill: #e1f5ee; stroke: #1d9e75; stroke-width: 2; } .prop .p-stampk { stroke: #0f6e56; stroke-width: 2; fill: none; }
+.prop .tk, .prop .loupe, .prop .loupe2, .prop .cl, .prop .needle, .prop .stamp, .prop .cursor { transform-box: fill-box; }
+.prop .cursor { opacity: 0; }
+.busy .prop { opacity: 1; }
+.busy .prop .tk { transform-origin: 50% 0; animation: sway 2.4s ease-in-out infinite; }
+.busy .prop .tk2 { animation-delay: .4s; } .busy .prop .tk3 { animation-delay: .8s; }
+@keyframes sway { 50% { transform: rotate(5deg); } }
+.busy .prop .loupe { animation: scan 3.2s ease-in-out infinite; }
+@keyframes scan { 0%,100% { transform: translate(0, 0); } 50% { transform: translate(-24px, -10px); } }
+.busy .prop .loupe2 { animation: scandown 3s ease-in-out infinite; }
+@keyframes scandown { 0%,100% { transform: translate(0, 0); } 50% { transform: translate(-6px, 14px); } }
+.busy .prop .cl { transform-origin: 0 50%; animation: type 2.8s steps(8) infinite; }
+.busy .prop .cl2 { animation-delay: .35s; } .busy .prop .cl3 { animation-delay: .7s; } .busy .prop .cl4 { animation-delay: 1.05s; }
+@keyframes type { 0% { transform: scaleX(0); } 45%, 100% { transform: scaleX(1); } }
+.busy .prop .cursor { animation: blink 1s steps(1) infinite; opacity: 1; }
+.busy .prop .chk { stroke-dasharray: 14; animation: tick 2.6s ease-out infinite; } .busy .prop .c2 { animation-delay: .6s; } .busy .prop .c3 { animation-delay: 1.2s; }
+@keyframes tick { 0% { stroke-dashoffset: 14; } 35%, 100% { stroke-dashoffset: 0; } }
+.busy .prop .needle { transform-origin: 0 100%; animation: needle 2.6s ease-in-out infinite; }
+@keyframes needle { 0%,100% { transform: rotate(-70deg); } 55% { transform: rotate(8deg); } 70% { transform: rotate(-4deg); } }
+.busy .prop .stamp { transform-origin: 50% 50%; animation: stamp 2.2s ease-in infinite; }
+@keyframes stamp { 0%, 40% { transform: translate(0, -6px) scale(1.15); } 55% { transform: translate(-22px, 16px) scale(.9); } 70%, 100% { transform: translate(0, 0) scale(1); } }
+
+/* docks */
+.dock { position: absolute; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; }
+.dock .door { width: 46px; height: 54px; border-radius: 6px 6px 0 0; border: 2px solid var(--rail); border-bottom: 0; margin-top: 4px;
+  background: repeating-linear-gradient(180deg, var(--panel-2) 0 6px, var(--line) 6px 7px); }
+.dock .lbl { font-size: 11px; color: var(--ink-2); font-weight: 600; }
+.dock .n { font-size: 11px; color: var(--ink-3); }
+.dock a { text-decoration: none; }
+.dock a:hover .lbl { color: var(--accent); }
+
+/* below the floor */
+.under { display: grid; grid-template-columns: 1fr; max-width: 860px; margin: 14px auto 0; gap: 14px; }
+
+/* the yard under the factory: Customer service and the Field Engineer side by side, equal widths across the floor.
+   Shows up to 4 calls in a 2x2 bay like the stations; history and stats live in its panel. */
+.av[data-bot] { cursor: pointer; }
+.bp-h { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 600; }
+.bp-list { margin: 0; padding: 0 0 0 16px; display: grid; gap: 4px; font-size: 12.5px; }
+.bp-moves { max-height: none; padding: 0; }
+/* the yard: two equal columns from the floor's left padding (layout()'s --cellx/--cellr), each capped at 480px so wide screens don't stretch them (user, 2026-11-25) */
+.yard { display: grid; grid-template-columns: repeat(2, minmax(0, 480px)); justify-content: start; margin: 14px var(--cellr, 40px) 0 calc(196px + var(--cellx, 22px)); }
+.yard > * { min-width: 0; }
+.yard .svcbox { display: flex; flex-direction: column; gap: 10px; height: auto; }
+.svcbox .desk-head { display: flex; align-items: flex-start; gap: 10px; }
+.svcbox .desk-head .txt { flex: 1; min-width: 0; }
+.svcbox .svc-list { grid-template-columns: repeat(var(--percol, 2), minmax(0, 1fr)); }
+.svcbox .svc-meta { font-size: 11px; color: var(--ink-3); }
+.svcbox .more-tile { width: auto; min-width: 0; min-height: 52px; box-sizing: border-box; }
+.svcbox .counter { width: 182px; max-width: 100%; margin: 4px 0 -12px; } /* the desk stays Order-desk size (user, 2026-11-18) */
+.yard { gap: 22px; align-items: stretch; }
+.yard > .service, .yard > .field { display: flex; } .yard > .service > .desk, .yard > .field > .desk { flex: 1; min-width: 0; } /* the two yard boxes always match heights; min-width 0 keeps each desk inside its own column (its min-content width pushed Customer service into the Field Engineer, user 2026-11-25) */
+.fld-roof { background: repeating-linear-gradient(90deg, var(--live) 0 14px, color-mix(in srgb, var(--live) 30%, var(--panel)) 14px 28px); }
+.fldbox { display: flex; flex-direction: column; gap: 10px; height: auto; }
+.fldbox .desk-head { display: flex; align-items: flex-start; gap: 10px; }
+.fldbox .desk-head .txt { flex: 1; min-width: 0; }
+.fldbox .fld-meta { font-size: 11px; color: var(--ink-3); }
+.fld-list { display: grid; gap: 6px; }
+.fld-row { text-align: left; font: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; cursor: pointer; display: grid; gap: 3px; color: var(--ink); }
+.fld-row .t { font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fld-row .m { font-size: 11px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fld-row.bad { border-color: color-mix(in srgb, var(--bad) 50%, var(--line)); }
+.fldbox .bench { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 -6px; }
+.fe-wear { position: relative; display: inline-block; line-height: 0; }
+/* the Field Engineer's outfit: a hi-vis vest over the lower body (the Floor Manager has the hard hat, Customer service the headset) */
+.fe-wear .vest { position: absolute; left: 50%; bottom: -1px; transform: translateX(-50%); width: 82%; height: 50%; pointer-events: none; overflow: visible; z-index: 2; }
+.vest .panel { fill: #f2711c; stroke: #b84f0c; stroke-width: 1; }
+.vest .strip { fill: #e9edf0; opacity: .95; }
+.vest .seam { stroke: #b84f0c; stroke-width: 1; }
+.fld-mini { display: grid; gap: 3px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; cursor: pointer; }
+.fld-mini .r { display: flex; gap: 6px; align-items: baseline; font-size: 11.5px; }
+.fld-mini .l { flex: 1; min-width: 0; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fld-mini .v { font-weight: 650; font-variant-numeric: tabular-nums; }
+.fld-d { font-size: 10.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fld-d.good { color: var(--ok); } .fld-d.bad { color: var(--bad); }
+.fld-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 6px; }
+.fld-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--panel-2); display: grid; gap: 2px; }
+.fld-card .l { font-size: 11px; color: var(--ink-2); } .fld-card .kr { color: var(--ink-3); }
+.fld-card .v { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fld-card .n { font-size: 10.5px; color: var(--ink-3); min-height: 12px; }
+.fld-card .fld-spark { width: 100%; }
+.fld-spark { width: 90px; height: 22px; vertical-align: middle; }
+.fld-spark path { fill: none; stroke: var(--accent); stroke-width: 1.6; }
+.fld-table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.fld-table th { text-align: left; font-weight: 600; color: var(--ink-3); font-size: 11px; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.fld-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.fld-table td.n { text-align: right; }
+.fld-table tr.flag td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+@media (max-width: 760px) { .yard { margin-left: 0; margin-right: 0; grid-template-columns: minmax(0, 1fr); } }
+
+/* Customer service: Customer Service's keeper pass, under the Shipping dock. PRs come back with red CI, conflicts or comments. */
+.svc-roof { background: repeating-linear-gradient(90deg, var(--warn) 0 14px, color-mix(in srgb, var(--warn) 35%, var(--panel)) 14px 28px); }
+.svc-list { display: grid; gap: 6px; }
+.svc-row { text-align: left; font: inherit; background: var(--panel-2); border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; cursor: pointer; display: grid; gap: 3px; color: var(--ink); }
+.svc-row:hover { border-color: var(--ink-3); }
+.svc-row .t { font-size: 11.5px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.svc-row .m { font-size: 10.5px; color: var(--ink-3); display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.svc-step { font-size: 10.5px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.svc-row.oncall { border-color: color-mix(in srgb, var(--live) 55%, var(--line)); }
+.counter .headset { position: absolute; left: 50%; top: -8px; transform: translateX(-50%); width: 50px; height: 34px; pointer-events: none; overflow: visible; }
+.headset .band { fill: none; stroke: #3d3d3a; stroke-width: 2.6; stroke-linecap: round; }
+.headset .cup { fill: #3d3d3a; } .headset .mic { fill: none; stroke: #3d3d3a; stroke-width: 1.6; stroke-linecap: round; } .headset .tip { fill: var(--warn); }
+.counter .phone { position: absolute; right: 12px; top: 9px; }
+.phone .ph-base { fill: #5f5e5a; } .phone .ph-keys { fill: #b4b2a9; } .phone .ph-hand { fill: #3d3d3a; }
+.phone .ph-lamp { fill: var(--ink-3); }
+.phone.oncall .ph-lamp { fill: var(--live); animation: blink 1s steps(2) infinite; }
+.phone .handset { transform-box: fill-box; transform-origin: 50% 100%; }
+.phone.go .handset { animation: ringph .18s ease-in-out 8; }
+.phone.oncall .handset { transform: translate(-7px, -9px) rotate(-28deg); }
+@keyframes ringph { 0%,100% { transform: translateY(-2px) rotate(-9deg); } 50% { transform: translateY(-2px) rotate(9deg); } }
+.counter .repairs { position: absolute; left: 10px; top: 6px; display: flex; gap: 3px; align-items: flex-end; }
+.repairs .parcel { width: 22px; height: 27px; background: none; border: 0; padding: 0; position: relative; animation: none; } /* the desk redraws every update; only a new call drops in */
+.repairs .parcel .piece, .repairs .parcel .piece svg { width: 22px; height: 27px; display: block; }
+.repairs .parcel.new { animation: drop .4s ease-out backwards; }
+.repairs .parcel-more { margin-left: 2px; }
+.svc-log { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.svc-log li { border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--panel-2); }
+.svc-log .h { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12.5px; }
+.svc-log .h a { font-weight: 650; }
+.svc-log .s { margin-top: 5px; font-size: 12px; color: var(--ink-2); line-height: 1.45; white-space: pre-line; }
+.svc-log li.oncall { border-color: color-mix(in srgb, var(--live) 55%, var(--line)); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); }
+.card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); margin: 0; padding: 10px 12px 6px; font-weight: 600; }
+.intake { padding: 0 12px 12px; display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; color: var(--ink-2); }
+.intake b { color: var(--ink); text-align: right; font-variant-numeric: tabular-nums; }
+.moves { list-style: none; margin: 0; padding: 0 6px 8px; max-height: 480px; overflow: auto; }
+.moves li { padding: 6px; border-radius: 6px; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; font-size: 12px; cursor: pointer; }
+.moves li:hover { background: var(--panel-2); }
+.moves li.none { cursor: default; }
+.count { cursor: pointer; font: inherit; font-weight: 650; font-size: 13px; color: inherit; }
+.count:hover { border-color: var(--ink-3); }
+.st-panel-head { display: flex; gap: 12px; align-items: center; margin: 2px 0 14px; padding-right: 24px; }
+.st-panel-head > div { min-width: 0; }
+.st-list { display: grid; gap: 8px; }
+.st-row { display: flex; gap: 10px; align-items: center; text-align: left; background: var(--crate); border: 1px solid var(--crate-edge); border-radius: 8px; padding: 9px 10px; cursor: pointer; color: var(--ink); }
+.st-row:hover { border-color: var(--ink-3); }
+.st-row .piece svg { width: 22px; height: 28px; display: block; }
+.st-row-t { display: grid; gap: 3px; min-width: 0; }
+.st-row-t .t { font-weight: 600; font-size: 12.5px; line-height: 1.35; }
+.st-row-t .m { font-size: 11px; color: var(--ink-3); display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.linkish.back { color: var(--accent); text-decoration: none; font-size: 12px; margin-bottom: 6px; display: inline-block; }
+.cell-status { font-size: 11.5px; color: var(--live); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 5px; }
+.cell-status.inline { flex: 1; min-width: 0; display: block; }
+.spin { width: 9px; height: 9px; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; flex-shrink: 0; display: inline-block; animation: spin .9s linear infinite; vertical-align: -1px; margin-right: 4px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.now { padding: 2px 12px 8px; display: grid; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+.now-row { display: flex; gap: 8px; align-items: center; font-size: 12.5px; min-width: 0; }
+.now-row.quiet { color: var(--ink-3); }
+.now-row .sub { flex-shrink: 0; }
+.moves .ev { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: start; padding: 6px; border-radius: 6px; font-size: 12.5px; cursor: default; }
+.moves .ev.move { cursor: pointer; }
+.moves .ev:hover { background: var(--panel-2); }
+.moves .ev-ic { display: grid; place-items: center; padding-top: 1px; }
+.moves .ev-ic .piece svg, .moves .ev-ic svg { width: 16px; height: 20px; }
+.moves .ev-t { min-width: 0; overflow-wrap: anywhere; color: var(--ink-2); display: flex; flex-direction: column; gap: 1px; }
+.moves .ev:not(.move) .ev-t { display: block; }
+.moves .ev-t b { color: var(--ink); font-weight: 600; }
+.moves .ev.step .ev-t { color: var(--ink-3); }
+.moves .ev .said { color: var(--ink); }
+.moves .ev .when { white-space: nowrap; }
+.moves .mtitle { font-weight: 550; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.moves .when { color: var(--ink-3); font-size: 11px; }
+.moves .path { grid-column: 1 / -1; color: var(--ink-2); }
+.moves .replay { color: var(--accent); font-size: 11px; visibility: hidden; }
+.moves li:hover .replay { visibility: visible; }
+.arrow { color: var(--ink-3); padding: 0 3px; }
+.legend { padding: 0 12px 12px; display: grid; gap: 7px; color: var(--ink-2); font-size: 12px; }
+.legend div { display: flex; gap: 9px; align-items: center; }
+.legend .crate { width: 40px; height: 24px; cursor: default; padding: 0; animation: none; flex-shrink: 0; }
+.legend .crate:hover { transform: none; }
+.legend .crate .flag { width: 12px; height: 12px; font-size: 8px; }
+
+/* board view */
+.toolbar { display: flex; gap: 12px; align-items: center; color: var(--ink-2); flex-wrap: wrap; margin-bottom: 10px; }
+.toolbar label { display: flex; gap: 6px; align-items: center; cursor: pointer; user-select: none; }
+.toolbar input[type=search] { background: var(--panel); border: 1px solid var(--line); color: var(--ink); border-radius: 6px; padding: 5px 9px; width: 240px; font: inherit; }
+.line-wrap { overflow-x: auto; padding-bottom: 6px; }
+.cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(160px, 1fr); gap: 10px; min-width: min-content; }
+.col { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-height: 200px; box-shadow: var(--shadow); }
+.col-head { padding: 10px 11px 8px; border-bottom: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.col-head .txt { flex: 1; min-width: 0; }
+.col-body { padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+.item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 9px; cursor: pointer; }
+.item:hover { border-color: var(--ink-3); }
+.item.active { border-color: var(--live); box-shadow: inset 3px 0 0 var(--live); }
+.item.waiting { box-shadow: inset 3px 0 0 var(--warn); }
+.item.idle { opacity: .62; }
+.item-top { display: flex; gap: 6px; }
+.id { font-family: var(--mono); font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+.age { margin-left: auto; color: var(--ink-3); font-size: 11px; white-space: nowrap; }
+.title { margin-top: 4px; font-size: 12.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+.chip { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--bg); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.chip.kr { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.chip.live { color: var(--live); background: var(--live-soft); border-color: transparent; }
+.chip.warn { color: var(--warn); background: var(--warn-soft); border-color: transparent; }
+.chip.bad { color: var(--bad); background: var(--bad-soft); border-color: transparent; }
+.chip.ok { color: var(--live); background: var(--live-soft); border-color: transparent; }
+.empty { color: var(--ink-3); font-size: 12px; text-align: center; padding: 18px 4px; }
+.idle-toggle { font-size: 12px; color: var(--ink-2); background: none; border: 1px dashed var(--line); border-radius: 6px; padding: 5px; cursor: pointer; }
+
+/* shipped view */
+.ship-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 10px; flex-wrap: wrap; }
+.ship-head h2 { margin: 0; font-size: 16px; }
+table.ship { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: var(--shadow); }
+.ship th, .ship td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ship th { font-size: 11.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 600; background: var(--panel-2); }
+.ship tr:last-child td { border-bottom: 0; }
+.ship tbody tr { cursor: pointer; }
+.ship tbody tr:hover td { background: var(--panel-2); }
+.ship .t { max-width: 520px; }
+.tablewrap { overflow-x: auto; }
+
+/* waiting panel */
+.kpi-btn { cursor: pointer; font: inherit; color: inherit; }
+.kpi-btn:hover { border-color: var(--warn); }
+.kpi-btn .chev { color: var(--ink-3); margin-left: -2px; }
+.btn { border: 1px solid var(--line); background: var(--panel-2); border-radius: 6px; padding: 5px 11px; cursor: pointer; font-weight: 500; }
+.btn:hover { border-color: var(--ink-3); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.primary.done { background: var(--live); border-color: var(--live); }
+.wcard { border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; margin-bottom: 10px; background: var(--panel-2); }
+.wtop { display: flex; gap: 9px; align-items: flex-start; }
+.wtop .txt { min-width: 0; }
+.wtitle { font-size: 12.5px; margin-top: 2px; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.wq { margin-top: 10px; display: grid; gap: 5px; }
+.wq .ask { background: var(--warn-soft); border-radius: 6px; padding: 7px 9px; line-height: 1.45; }
+.wq textarea { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.wq textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.wact { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.where { font-size: 11.5px; color: var(--ink-3); }
+.where code { font-size: 11px; }
+
+.confirm { display: grid; gap: 6px; background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; padding: 8px 10px; }
+.msgprev { font-family: var(--mono); font-size: 11.5px; background: var(--panel-2); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sentnote.waitnote { color: var(--warn); background: var(--warn-soft); }
+.sentnote { color: var(--live); font-size: 12px; background: var(--live-soft); border-radius: 6px; padding: 6px 8px; overflow-wrap: anywhere; }
+.err { color: var(--bad); font-size: 12px; }
+.svc-ans { margin-top: 8px; display: grid; gap: 6px; }
+.svc-ans textarea { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.svc-ans textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.svc-act { margin-top: 8px; }
+.ddrop { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ddrop textarea { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+.btn.danger-outline { color: var(--bad); }
+.btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
+.confirm.danger { border-color: var(--bad); }
+.btn:disabled { opacity: .6; cursor: default; }
+.crate .flag { cursor: pointer; }
+body.local .kpi-btn { border-color: color-mix(in srgb, var(--warn) 50%, var(--line)); }
+
+/* drawer */
+.drawer { position: fixed; inset: 0 0 0 auto; width: min(var(--drawer-w, 540px), 100vw); background: var(--panel); border-left: 1px solid var(--line);
+  box-shadow: -8px 0 24px rgba(0,0,0,.12); transform: translateX(100%); transition: transform .2s ease; z-index: 30; overflow: auto; padding: 18px 20px; }
+.drawer.open { transform: none; }
+.drawer.resizing { transition: none; user-select: none; }
+.drawer-grip { position: absolute; left: -4px; top: 0; bottom: 0; width: 8px; cursor: ew-resize; z-index: 2; }
+.drawer-grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 2px; height: 36px; margin-top: -18px; border-radius: 1px; background: var(--line); }
+.drawer-grip:hover::after, .drawer.resizing .drawer-grip::after { background: var(--accent); }
+.drawer h3 { margin: 4px 0 8px; font-size: 15px; line-height: 1.35; }
+.drawer .close { position: absolute; right: 12px; top: 10px; background: none; border: 0; font-size: 20px; color: var(--ink-2); cursor: pointer; }
+.drawer dl { display: grid; grid-template-columns: 96px 1fr; gap: 6px 10px; margin: 12px 0; }
+.drawer dt { color: var(--ink-3); }
+.drawer dd { margin: 0; overflow-wrap: anywhere; }
+.dreply { margin: 12px 0 4px; display: grid; gap: 6px; }
+.dreply-h { font-size: 12px; font-weight: 650; color: var(--ink-2); }
+.dreply textarea { width: 100%; resize: vertical; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; }
+.dreply textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.dreply .confirm .sub { white-space: normal; }
+.tfiles { margin: 14px 0 6px; border-top: 1px solid var(--line); padding-top: 12px; }
+.tfiles h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); }
+.tfile-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.tfile { font: 12px var(--mono); color: var(--ink-2); background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; cursor: pointer; }
+.tfile:hover { border-color: var(--ink-3); color: var(--ink); }
+.tfile[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.tfile .sz { color: var(--ink-3); margin-left: 4px; }
+.tview { margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tview-head { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: 11.5px; color: var(--ink-3); }
+.tview pre { margin: 0; padding: 10px; max-height: 60vh; overflow: auto; font: 11.5px/1.5 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--ink); }
+.tview img { display: block; max-width: 100%; }
+.drawer .summary { color: var(--ink-2); line-height: 1.5; }
+.drawer .q { background: var(--warn-soft); border-radius: 6px; padding: 7px 9px; margin-top: 6px; }
+.drawer .who { display: flex; gap: 8px; align-items: center; }
+
+@media (max-width: 640px) {
+  header { padding: 10px 16px; }
+  .wrap { padding: 12px 16px 24px; }
+  .kpis { margin-left: 0; }
+  .toolbar input[type=search] { width: 100%; }
+}
+/* ===== closed: outside the Dispatcher's hours the lights go off and the bots sleep ===== */
+.hours-pill { display: none; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 10px; padding: 2px 9px;
+  color: #c9d3f5; background: #1e2440; white-space: nowrap; }
+.hours-pill svg { width: 12px; height: 12px; }
+body.closed .hours-pill { display: inline-flex; }
+.night-sign { display: none; align-items: center; gap: 14px; margin: 0 0 14px 196px; padding: 12px 16px; border-radius: 12px;
+  background: linear-gradient(100deg, #161b33, #232a4d); color: #dfe5fb; box-shadow: var(--shadow); }
+body.closed .night-sign { display: flex; }
+.night-sign .moon { width: 34px; height: 34px; flex-shrink: 0; }
+.night-sign .t1 { font-weight: 650; font-size: 14px; }
+.night-sign .t2 { color: #a9b3d8; font-size: 12.5px; margin-top: 1px; }
+.night-sign .t2 b { color: #f3d58a; font-weight: 600; }
+.night-sign .plate { margin-left: auto; font-size: 11px; font-weight: 750; letter-spacing: .18em; color: #2a2210;
+  background: #e8b33a; border-radius: 4px; padding: 4px 9px; transform: rotate(-3deg); box-shadow: 0 2px 0 #9a7420; flex-shrink: 0; }
+@media (max-width: 760px) { .night-sign { margin-left: 0; } .night-sky .moon { display: none; } }
+@media (max-width: 560px) { .night-sign .plate { display: none; } }
+/* the whole page is out at night: a sky over the top of the page, dark ground below, every building in the dark */
+body.closed {
+  --bg: #0f1324; --panel: #1c2139; --panel-2: #20253e; --line: #2c3352;
+  --ink: #dfe4f5; --ink-2: #a3abc8; --ink-3: #6f789a;
+  --accent: #8fb0ff; --accent-soft: #1f2a4c;
+  --live: #4cc785; --live-soft: #173326; --warn: #e0a84a; --warn-soft: #3a2d17; --bad: #f07a66; --bad-soft: #3d1f1a;
+  --shadow: 0 1px 2px rgba(0,0,0,.45), 0 4px 14px rgba(0,0,0,.25);
+  --wood: #6e4c2b; --wood-top: #573a20; --door: #2f3550; --door-line: #23283f; --sign: #a3abc8; --smoke: #4a5068; --hazard: #b48a2c;
+  background: transparent; color: var(--ink);
+}
+html.closed { background: linear-gradient(to bottom, #060918 0, #0d1230 calc(var(--sky-h, 380px) - 140px), #141a3c calc(var(--sky-h, 380px) - 40px), #0f1324 var(--sky-h, 380px)) #0f1324; }
+.night-sky { display: none; }
+body.closed .night-sky { display: block; position: absolute; left: 0; right: 0; top: 0; height: var(--sky-h, 380px); z-index: -1; pointer-events: none; overflow: hidden; }
+.night-sky .star { position: absolute; border-radius: 50%; background: #e8ecff; animation: twinkle 3.4s ease-in-out infinite; }
+.night-sky .moon { position: absolute; left: 64px; top: 104px; width: 40px; height: 40px; border-radius: 50%;
+  box-shadow: inset -12px 8px 0 0 #f3e3b0, 0 0 46px 4px rgba(243,227,176,.10); }
+body.closed header { background: rgba(6,9,24,.55); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-bottom-color: rgba(160,180,255,.08); }
+body.closed nav { background: rgba(255,255,255,.04); }
+body.closed .night-sign { background: rgba(28,34,70,.55); border: 1px solid rgba(160,180,255,.12); backdrop-filter: blur(4px); box-shadow: none; }
+body.closed .building {
+  --floor: #1a1f33; --floor-grid: rgba(160,180,255,.05); --cell: rgba(32,38,62,.88); --cell-line: #2e3554;
+  --ink: #dfe4f5; --ink-2: #a3abc8; --ink-3: #6f789a; --line: #2e3554;
+  --belt: #262b40; --belt-edge: #10131f; --roller: #3c425c; --rail: #2e3554;
+  --crate: #2a3049; --crate-edge: #3a4163; --crate-ink: #dfe4f5;
+  --roof: #2b3046; --stack: #353b55; --stack-cap: #444b68; --skylight: #0f1324;
+  --panel: #252b47; --panel-2: #20253e; --accent: #8fb0ff; --accent-soft: #1f2a4c;
+  color: var(--ink);
+}
+
+body.closed .roof .puff { display: none; }
+body.closed .roof .sky { fill: #f3d58a; opacity: .14; } /* a night light left on */
+.roof .night { display: none; }
+
+.roof .star { fill: #e8ecff; animation: twinkle 3.4s ease-in-out infinite; }
+.roof .star:nth-child(3n) { animation-delay: 1.2s; } .roof .star:nth-child(3n+1) { animation-delay: 2.3s; }
+@keyframes twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .25; } }
+.roof .moon-d { fill: #f3e3b0; } .roof .moon-c { fill: #0d1124; }
+#view-floor .av.sleeping svg.face rect { transform: scaleY(.16) translateY(14px); transform-box: fill-box; transform-origin: 50% 100%; }
+#view-floor .av.sleeping .glyph { filter: saturate(.6) brightness(.85); animation: breathe 4s ease-in-out infinite; }
+@keyframes breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03, .97); } }
+.zzz { display: none; }
+#view-floor .zzz { display: block; position: absolute; right: -4px; top: -6px; z-index: 12; pointer-events: none; width: 0; height: 0; }
+.zzz i { position: absolute; left: 0; bottom: 0; font: italic 700 calc(var(--s) * .2)/1 -apple-system, sans-serif; color: #a9b8ff; opacity: 0;
+  animation: zfloat 3.6s ease-out infinite; }
+.zzz i:nth-child(2) { animation-delay: 1.2s; font-size: calc(var(--s) * .26); } .zzz i:nth-child(3) { animation-delay: 2.4s; font-size: calc(var(--s) * .32); }
+@keyframes zfloat { 0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: .95; } 100% { transform: translate(calc(var(--s) * .3), calc(var(--s) * -.55)); opacity: 0; } }
+body.closed .fm .say { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .zzz i { animation: none; opacity: .8; } .zzz i:nth-child(2) { transform: translate(6px, -8px); } .zzz i:nth-child(3) { transform: translate(12px, -18px); }
+  .av.sleeping .glyph, .roof .star { animation: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .puff, .prop *, .bell, .rolldoor, .parcel,
+  .av .sprite, .av.working .glyph, .belt .rollers, .lamp.on { animation: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="night-sky" id="nightSky" aria-hidden="true"></div>
+<header>
+  <h1><img src="/favicon.svg" alt="" width="22" height="22" style="border-radius:5px"><span>CoWork Software Factory</span><span class="livedot" id="livedot" title="Live"></span></h1>
+  <span class="owner-chip" id="ownerChip" hidden></span>
+  <nav aria-label="Views">
+    <a href="#/floor" data-view="floor">Floor</a>
+    <a href="#/board" data-view="board">Board</a>
+    <a href="#/shipped" data-view="shipped">Shipped</a>
+    <a href="#/activity" data-view="activity">Activity</a>
+    <a href="#/all" data-view="all" id="navAll" hidden>All factories</a>
+  </nav>
+  <span class="hours-pill" id="hoursPill"></span>
+  <span class="sub" id="updated">connecting…</span>
+  <button class="hdr-setup" id="setupBtn" data-setup="open" hidden></button>
+  <!-- KPI buttons (need a decision, bots working, ...) removed for now (user, 2026-11-16); renderSide skips them -->
+</header>
+<div class="stale-banner" id="stale">Lost the connection to the CoWork Software Factory server. Retrying…</div>
+<div class="app-down" id="appDown" role="alert" hidden></div>
+<div class="tenant-banner" id="tenantBanner" role="status" hidden></div>
+
+<section class="view wrap" id="view-all" aria-label="All factories">
+  <div class="under">
+    <div class="card"><h2>All factories</h2><ul class="factories" id="factories"><li class="sub">Loading…</li></ul></div>
+  </div>
+</section>
+
+<section class="view wrap" id="view-floor" aria-label="Factory floor">
+  <div class="night-sign" id="nightSign" role="status"></div>
+  <div class="plant">
+    <div class="orderdesk" id="orderdesk" aria-label="Order desk"></div>
+    <div class="building">
+      <div class="roof idle" id="roof" aria-hidden="true"></div>
+      <div class="floor" id="floor">
+        <svg class="belt still" id="belt" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <div class="shipdock" id="shipdock" aria-label="Shipping dock"></div>
+  </div>
+  <!-- the yard: outside, under the factory. PRs that come back go to Customer service (same size as the Order desk); the Field Engineer watches what shipped, out in prod -->
+  <div class="yard">
+    <div class="service" id="service" aria-label="Customer service"></div>
+    <div class="field" id="field" aria-label="Field Engineer"></div>
+  </div>
+</section>
+
+<section class="view wrap" id="view-activity" aria-label="Activity log">
+  <div class="under">
+    <div class="card"><h2>Activity log</h2><div class="now" id="now"></div><ul class="moves" id="moves"></ul></div>
+  </div>
+</section>
+
+<section class="view wrap" id="view-board" aria-label="Board">
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Filter by ID, title, bot or KR" aria-label="Filter">
+  </div>
+  <div class="line-wrap"><div class="cols" id="cols"></div></div>
+</section>
+
+<section class="view wrap" id="view-shipped" aria-label="Shipped">
+  <div class="ship-head"><h2>Merged in the last 7 days</h2><span class="sub" id="shipSub"></span></div>
+  <div class="tablewrap"><table class="ship"><thead><tr><th>Ticket</th><th>What changed</th><th>PR</th><th>State</th><th>KR</th><th>Rework</th><th>Merged</th></tr></thead>
+  <tbody id="shipBody"></tbody></table></div>
+</section>
+
+<footer class="foot">How the floor works: <a href="https://docs.google.com/document/d/19iol4GrLRHJcVb07NJI8fuBWA_0mjNPzB_M3WY7KdLQ/edit" target="_blank" rel="noopener">CoWork Software Factory design doc</a></footer>
+
+<dialog class="setup-dialog" id="setupDialog" aria-labelledby="setupTitle"><div class="setup" id="setupBody"></div></dialog>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="false" aria-label="Item details">
+  <div class="drawer-grip" id="drawerGrip" role="separator" aria-orientation="vertical" aria-label="Resize panel" tabindex="0"></div>
+  <button class="close" id="close" aria-label="Close">×</button>
+  <div id="drawerBody"></div>
+</div>
+
+<script>
+// ---------- avatars (SnowBots' COLORS: fill + the bib's gradient stops) ----------
+const COLORS = {
+  emerald: ["#10b981", "#5eead4", "#10b981"], amber: ["#f59e0b", "#fcd34d", "#f97316"], violet: ["#7c3aed", "#818cf8", "#7c3aed"],
+  sky: ["#5ba8f5", "#7dd3fc", "#3b82f6"], rose: ["#f43f5e", "#fda4af", "#ec4899"], lime: ["#84cc16", "#bef264", "#22c55e"],
+  fuchsia: ["#d946ef", "#f0abfc", "#9333ea"], cyan: ["#22d3ee", "#67e8f9", "#0284c7"], yellow: ["#eab308", "#fde047", "#d97706"],
+  slate: ["#64748b", "#cbd5e1", "#64748b"] };
+const SHAPES = new Set(["bot-round", "bot-squircle", "bot-hex", "bot-capsule", "bot-pebble", "bot-diamond"]);
+const LEGACY = { bot: "bot-round", sparkles: "bot-round", brain: "bot-squircle", wrench: "bot-capsule", database: "bot-squircle",
+  shield: "bot-hex", chart: "bot-pebble", rocket: "bot-diamond", bug: "bot-capsule", users: "bot-squircle" };
+const variantOf = icon => SHAPES.has(icon) ? icon : (LEGACY[icon] || "bot-round");
+const FACE = `<svg class="face" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.2" y="5.15" width="2.45" height="4.7" rx="1.225"/><rect x="14.35" y="5.15" width="2.45" height="4.7" rx="1.225"/></svg>`;
+function avatar(botId, size, cls = "") {
+  if (botId === "you") return `<span class="av you ${cls}" style="--s:${size}px"><span class="glyph"><span>You</span></span></span>`;
+  const b = (snap && snap.bots && snap.bots[botId]) || {};
+  const [fill, g1, g2] = COLORS[b.color] || COLORS.slate;
+  const v = variantOf(b.icon).replace("bot-", "v-");
+  const working = /\bworking\b/.test(cls);
+  const sleeping = !working && factoryClosed() && !(snap && (snap.busyBots || {})[botId]);
+  if (sleeping) cls += " sleeping";
+  const key = working ? spriteKey(b, "working") : null;
+  const url = key ? spriteUrl(key, b, "working") : null;
+  return `<span class="av ${v} ${cls} ${url ? "has-sprite" : ""}" data-bot="${esc(botId)}" ${key ? `data-sprite-key="${esc(key)}"` : ""} style="--s:${size}px;--fill:${fill};--g1:${g1};--g2:${g2}" title="${esc(b.name || botId)}: profile and recent activity">` +
+    `<span class="glyph"><span class="plate"></span><span class="liquid"><span class="wave"></span></span><span class="glass"></span>${FACE}<span class="rim"></span></span>` +
+    `${url ? `<span class="sprite" style="background-image:url(${url})"></span>` : ""}` +
+    `${sleeping ? `<span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>` : ""}</span>`;
+}
+
+// ---------- SnowBots' baked 3D motion (its own avatar-3d-worker, bundled) ----------
+const TINT = { emerald: "#46ecd5", amber: "#ffd230", violet: "#7c86ff", sky: "#74d4ff", rose: "#ffa1ad", lime: "#bbf451",
+  fuchsia: "#f4a8ff", cyan: "#53eafd", yellow: "#ffdf20", slate: "#cad5e2" };
+const SPRITE_FRAMES = { working: 60 };
+const sprites = {}, askedSprites = new Set(), spriteImgs = [];
+let spriteWorker, spritesOff = typeof OffscreenCanvas === "undefined" || typeof Worker === "undefined";
+const isDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
+function spriteKey(b, presence) {
+  const color = COLORS[b.color] ? b.color : "slate";
+  return `${variantOf(b.icon)}|${color}|${isDark() ? "dark" : "light"}|${presence}`;
+}
+function spriteUrl(key, b, presence) {
+  if (spritesOff) return null;
+  if (sprites[key]) return sprites[key];
+  if (askedSprites.has(key)) return null;
+  try {
+    if (!spriteWorker) {
+      spriteWorker = new Worker("/avatar-worker.js", { type: "module" });
+      spriteWorker.onmessage = async e => {
+        const { key, blob, fatal } = e.data;
+        if (fatal || !blob) { if (fatal) spritesOff = true; return; }
+        const url = URL.createObjectURL(blob), img = new Image();
+        img.src = url;
+        await Promise.race([img.decode().catch(() => {}), new Promise(r => setTimeout(r, 1500))]);
+        spriteImgs.push(img); // keep it decoded so re-renders never flash a blank face
+        sprites[key] = url;
+        document.querySelectorAll(`.av[data-sprite-key="${CSS.escape(key)}"]`).forEach(el => {
+          if (el.querySelector(".sprite")) return;
+          const sp = document.createElement("span");
+          sp.className = "sprite"; sp.style.backgroundImage = `url(${sprites[key]})`;
+          el.appendChild(sp); el.classList.add("has-sprite");
+        });
+      };
+      spriteWorker.onerror = () => { spritesOff = true; };
+    }
+    const color = COLORS[b.color] ? b.color : "slate";
+    askedSprites.add(key);
+    spriteWorker.postMessage({ key, frames: SPRITE_FRAMES[presence],
+      spec: { variant: variantOf(b.icon), color: COLORS[color][0], tint: TINT[color], dark: isDark(), presence } });
+  } catch { spritesOff = true; }
+  return null;
+}
+
+// ---------- helpers ----------
+const BOT = { "crew-coder": "Coder", "crew-reviewer": "Reviewer", "reviewer": "Reviewer", "crew-verifier": "Verifier",
+  "crew-pr-bot": "PR Bot", "crew-customer-service": "Customer Service", "crew-triage": "Triage", "crew-librarian": "Librarian", "dispatcher": "Dispatcher", "crew-scout": "Scout", "floor-manager": "Floor Manager", "you": "You" };
+const botName = b => (snap && snap.bots && snap.bots[b] && snap.bots[b].name) || BOT[b] || b || "";
+const botIdOf = w => (w === "crew-reviewer" ? "reviewer" : w);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = t => { if (!t) return ""; const s = Date.now() / 1000 - t; if (s < 60) return "now"; if (s < 3600) return Math.floor(s / 60) + "m";
+  if (s < 86400) return Math.floor(s / 3600) + "h"; return Math.floor(s / 86400) + "d"; };
+const shortId = id => { const m = /^(SNOW|ENG)-(\d+)/.exec(id); if (m) return m[2]; const s = /^SCOUT-(\d{8})-(\d+)$/.exec(id); if (s) return "S" + s[1].slice(4) + "-" + s[2];
+  const o = /^OOS-.*?(\d+)-(\d+)$/.exec(id); if (o) return "OOS " + o[1].slice(-4); return id.replace(/^no-ticket-/, "").slice(0, 11); };
+const pref = k => { try { return localStorage.getItem("factory." + k); } catch { return null; } };
+const setPref = (k, v) => { try { localStorage.setItem("factory." + k, v); } catch {} };
+const $ = id => document.getElementById(id);
+const FLOOR = ["ready", "brief", "code", "review", "verify", "pr"];
+let snap = null, prevStations = null, openId = null, expanded = {}, geo = null, view = "floor", flying = 0;
+const stationName = id => (snap.stations.find(s => s.id === id) || {}).name || id;
+
+// ---------- floor geometry ----------
+function layout() {
+  const el = $("floor"), W = el.clientWidth;
+  const cols = W >= 800 ? 3 : W >= 520 ? 2 : 1;
+  const rows = Math.ceil(FLOOR.length / cols);
+  const padL = rows > 2 ? 64 : 22, padR = 40, gapX = 22, rowGap = 56, top = 22, ch = 300;
+  const counts = Array.from({ length: rows }, (_, r) => Math.min(cols, FLOOR.length - r * cols));
+  let i = 0;
+  const cells = [];
+  counts.forEach((n, r) => {
+    const cw = (W - padL - padR - gapX * (n - 1)) / n;
+    for (let k = 0; k < n; k++, i++) {
+      const c = r % 2 === 0 ? k : n - 1 - k;
+      const x = padL + c * (cw + gapX), y = top + r * (ch + rowGap);
+      cells.push({ id: FLOOR[i], r, x, y, w: cw, h: ch, bx: x + cw / 2, by: y + ch - 22 });
+    }
+  });
+  const H = top + rows * ch + (rows - 1) * rowGap + 34;
+  const yard = document.querySelector(".yard"), c0 = cells.find(c => c.x === Math.min(...cells.map(q => q.x)));
+  if (yard && c0) { yard.style.setProperty("--cellx", Math.round(c0.x) + "px"); yard.style.setProperty("--cellr", Math.round(W - Math.max(...cells.map(q => q.x + q.w))) + "px"); }
+  el.style.height = H + "px";
+  // belt: in through the door in the left wall, through every station, out to the shipping dock
+  const R = 22, edgeR = W - padR / 2, edgeL = padL / 2;
+  let d = `M 0 ${cells[0].by}`;
+  const meas = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  $("belt").appendChild(meas);
+  const L = () => { meas.setAttribute("d", d); return meas.getTotalLength(); };
+  cells.forEach((c, j) => {
+    const prev = cells[j - 1];
+    if (prev && prev.r !== c.r) {
+      const dir = prev.r % 2 === 0 ? 1 : -1, ex = dir > 0 ? edgeR : edgeL;
+      d += ` L ${ex - dir * R} ${prev.by} Q ${ex} ${prev.by} ${ex} ${prev.by + R} L ${ex} ${c.by - R} Q ${ex} ${c.by} ${ex - dir * R} ${c.by}`;
+    }
+    d += ` L ${c.bx} ${c.by}`;
+    c.len = L();
+  });
+  const last = cells[cells.length - 1], lastDir = last.r % 2 === 0 ? 1 : -1;
+  const endX = lastDir > 0 ? W : 0;
+  d += ` L ${endX} ${last.by}`;
+  const total = L();
+  meas.remove();
+  geo = { W, H, cells, total, end: { x: endX, y: last.by, dir: lastDir }, start: { x: 0, y: cells[0].by } };
+  const bw = 26;
+  $("belt").innerHTML = `<path class="bed" d="${d}" stroke-width="${bw + 6}"/><path class="top" d="${d}" stroke-width="${bw}"/>` +
+    `<path class="rollers" d="${d}" stroke-width="${bw - 6}"/><path id="beltPath" d="${d}" fill="none" stroke="none"/>`;
+  $("orderdesk").style.setProperty("--belt-y", (cells[0].by + 1 + roofH()) + "px");
+}
+
+// The work piece on a crate: an order slip until the Coder is done, a widget through Review and Verify, a box from PR on.
+const PIECE_OF = { sourced: "slip", groom: "slip", ready: "slip", brief: "slip", code: "slip", review: "widget", verify: "widget", pr: "box", dock: "box", shipped: "box" };
+const PIECES = {
+  slip: `<svg viewBox="0 0 24 30"><rect x="3" y="2" width="18" height="26" rx="2" class="pc-paper"/><path d="M7 9h10M7 14h8M7 19h9" class="pc-ink"/></svg>`,
+  widget: `<svg viewBox="0 0 24 30"><path d="M4 3.5a1.5 1.5 0 0 1 1.5-1.5H15l5 5v19.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 26.5z" class="pc-file"/><path d="M15 2v5h5" class="pc-fold"/>
+    <path d="M10 14l-3 3 3 3M14 14l3 3-3 3" class="pc-code"/></svg>`,
+  box: `<svg viewBox="0 0 24 30"><rect x="1.5" y="5" width="21" height="22" rx="2" class="pc-box"/><path d="M1.5 12h21M12 5v7" class="pc-tape"/>
+    <rect x="4" y="15" width="16" height="9" rx="1" class="pc-label"/>
+    <circle cx="8" cy="17.6" r="1.3" class="pc-pr"/><circle cx="8" cy="21.6" r="1.3" class="pc-pr"/><path d="M8 18.9v1.4" class="pc-prl"/>
+    <circle cx="15.5" cy="21.6" r="1.3" class="pc-pr"/><path d="M15.5 20.3v-1.6a1.2 1.2 0 0 0-1.2-1.2h-2.4M13 16.3l-1.2 1.2 1.2 1.2" class="pc-prl"/></svg>`,
+};
+const pieceHTML = station => `<span class="piece">${PIECES[PIECE_OF[station] || "slip"]}</span>`;
+
+// Only a question with no default (or marked blocking) needs the user (the Floor Manager nudges quiet tickets): the crew decides the
+// rest with its defaults and keeps going. needsUser is missing on old snapshots, so treat that as "needs you".
+const asks = it => (it.waiting || []).filter(w => w.needsUser !== false);
+const fyis = it => (it.waiting || []).filter(w => w.needsUser === false);
+const needsYou = it => it.station !== "shipped" && asks(it).length > 0;
+function crateHTML(it) {
+  const tag = it.okr && it.okr.kr ? "KR " + it.okr.kr : it.prNumber ? "#" + it.prNumber : it.size ? it.size + (it.value ? " · " + it.value : "") : "";
+  const waiting = needsYou(it) || it.station === "groom";
+  const flag = waiting && it.station !== "groom" && !it.active
+    ? `<span class="flag" role="button" tabindex="0" title="Needs your answer. Click to see the question and reply">!</span>` : "";
+  return `<div class="crate ${it.active ? "active" : ""} ${it.idle ? "idle" : ""} ${flag ? "flagged" : ""}" data-id="${esc(it.id)}" tabindex="0" role="button" ` +
+    `title="${esc(it.id + " · " + (it.title || it.summary || "") + (it.active ? " · " + (it.workingBy ? botName(it.workingBy) + " is working on it now" : "being worked on now") : ""))}">` +
+    pieceHTML(it.station) + `<span class="cbody"><span class="ctitle">${esc(it.title || it.summary || it.id)}</span>` +
+    `<span class="cmeta">${it.active ? `<span class="livedot-s" title="${it.workingBy ? esc(botName(it.workingBy)) + " is working on this right now" : "A bot changed this ticket's files in the last 3 minutes"}"></span>` : ""}<span class="cid">${esc(it.id)}</span>${tag ? `<span class="ctag">· ${esc(tag)}</span>` : ""}</span></span>${flag}</div>`;
+}
+
+function renderFloor(moved) {
+  if (!geo || geo.W !== $("floor").clientWidth) layout();
+  const by = {}; snap.items.forEach(it => (by[it.station] = by[it.station] || []).push(it));
+  const floor = $("floor");
+  floor.querySelectorAll(".cellwrap, .dock").forEach(n => n.remove());
+  let anyActive = false;
+  const frag = document.createDocumentFragment();
+  geo.cells.forEach(c => {
+    const st = snap.stations.find(s => s.id === c.id);
+    const all = by[c.id] || [];
+    const live = all.filter(i => !i.idle), idle = all.filter(i => i.idle);
+    const show = expanded[c.id] ? all : live;
+    const botBusy = !!(snap.busyBots || {})[st.bot];
+    const active = botBusy || all.some(i => i.active); anyActive = anyActive || active;
+    const waiting = c.id === "groom" ? live.length > 0 : live.some(needsYou);
+    const op = c.id === "groom" ? "you" : st.bot;
+    const bayW = c.w - 20, perRow = bayW >= 290 ? 2 : 1, cw = Math.floor((bayW - 8 * (perRow - 1)) / perRow);
+    const cap = perRow * 2;
+    const shown = show.length > cap ? show.slice(0, cap - 1) : show; // overflow: the last slot becomes a "+N more" tile
+    const wrap = document.createElement("div");
+    wrap.className = "cellwrap" + (active ? " busy" : "");
+    Object.assign(wrap.style, { left: c.x + "px", top: c.y + "px", width: c.w + "px", height: c.h + "px" });
+    wrap.innerHTML = `<div class="cell"></div>
+      <div class="cell-head">${avatar(op, 54, active ? "working" : (live.length ? "" : "asleep"))}
+        <div class="txt"><div class="cell-name"><span class="lamp ${active ? "on" : waiting ? "wait" : ""}" ${waiting && !active ? `title="A ticket here needs you"` : ""}></span>${esc(st.name)}</div>
+        ${statusLine(op) || `<div class="cell-who"><b>${esc(op === "you" ? "You" : botName(op))}</b> · ${esc(snap.defaultCrew && op !== "you" ? "Not running yet" : factoryClosed() && op !== "you" && !active ? "Asleep until " + opensText(false) : st.desc)}</div>`}${nextPickup(c.id)}</div>
+        <button class="count ${live.length ? "hot" : ""}" data-station-more="${c.id}" title="See every ticket at ${esc(st.name)}">${live.length}</button></div>
+
+      <div class="bay" style="--cw:${cw}px">${shown.map(crateHTML).join("")}${show.length > shown.length ? `<button class="more-tile" data-station-more="${c.id}" title="See every ticket at ${esc(st.name)}">+${show.length - shown.length} more</button>` : ""}</div>
+      ${show.length ? "" : `<div class="nothing">${c.id === "groom" ? "No questions for you" : "Idle"}</div>`}`;
+    frag.appendChild(wrap);
+  });
+  const c = snap.counts || {}, shipped = (by.shipped || []).length;
+  renderDesk(by);
+  renderDock(by);
+  renderService();
+  renderField();
+  floor.appendChild(frag);
+  $("belt").classList.toggle("still", !anyActive && !flying);
+  renderRoof(anyActive);
+  (moved || []).forEach(m => { if (m.to === "ready" && !FLOOR.includes(m.from)) bump("bell"); if (m.to === "shipped" && m.from === "dock") bump("door"); });
+  (moved || []).forEach((m, i) => setTimeout(() => fly(m.id, m.from, m.to, true), i * 350));
+}
+
+// ---------- station props: what the job is; they move only while the station's bot works ----------
+const PROP_HELP = { ready: "Ticket rail: orders waiting to start", brief: "Blueprint: criteria and repro", code: "Terminal: the patch",
+  review: "Loupe over the diff", verify: "Checklist and pass gauge", pr: "Parcel: labelled, stamped, ready to ship" };
+const PROPS = {
+  ready: `<svg viewBox="0 0 64 44"><rect x="3" y="4" width="58" height="3" rx="1.5" class="p-metal"/>
+    <g class="tk tk1"><rect x="8" y="7" width="14" height="24" rx="1.5" class="p-paper"/><path d="M11 14h8M11 18h6M11 22h7" class="p-ink"/></g>
+    <g class="tk tk2"><rect x="25" y="7" width="14" height="20" rx="1.5" class="p-paper"/><path d="M28 14h8M28 18h5" class="p-ink"/></g>
+    <g class="tk tk3"><rect x="42" y="7" width="14" height="27" rx="1.5" class="p-paper"/><path d="M45 14h8M45 18h6M45 22h8M45 26h4" class="p-ink"/></g></svg>`,
+  brief: `<svg viewBox="0 0 64 44"><rect x="3" y="5" width="46" height="32" rx="2" class="p-blue"/>
+    <path d="M9 13h34M9 21h22M9 29h30M26 8v26" class="p-bline"/>
+    <g class="loupe"><circle cx="46" cy="28" r="8" class="p-glass"/><path d="M52 34l7 7" class="p-handle"/></g></svg>`,
+  code: `<svg viewBox="0 0 64 44"><rect x="5" y="2" width="54" height="32" rx="3" class="p-screen"/>
+    <rect x="10" y="8" width="18" height="3" rx="1" class="cl cl1" fill="#5dcaa5"/><rect x="14" y="14" width="30" height="3" rx="1" class="cl cl2" fill="#85b7eb"/>
+    <rect x="14" y="20" width="16" height="3" rx="1" class="cl cl3" fill="#f0997b"/><rect x="10" y="26" width="24" height="3" rx="1" class="cl cl4" fill="#5dcaa5"/>
+    <rect x="36" y="26" width="2" height="4" class="cursor" fill="#f1efe8"/>
+    <rect x="28" y="34" width="8" height="5" class="p-metal"/><rect x="20" y="39" width="24" height="3" rx="1.5" class="p-metal"/></svg>`,
+  review: `<svg viewBox="0 0 64 44"><rect x="3" y="3" width="44" height="36" rx="2" class="p-paper"/>
+    <rect x="7" y="8" width="34" height="4" fill="#c0dd97"/><rect x="7" y="15" width="28" height="4" fill="#f7c1c1"/>
+    <rect x="7" y="22" width="36" height="4" fill="#c0dd97"/><rect x="7" y="29" width="22" height="4" class="p-faint"/>
+    <g class="loupe2"><circle cx="44" cy="16" r="9" class="p-glass"/><path d="M50 23l8 8" class="p-handle"/></g></svg>`,
+  verify: `<svg viewBox="0 0 64 44"><rect x="14" y="1" width="36" height="42" rx="2.5" class="p-paper"/><rect x="26" y="-1" width="12" height="5" rx="1.5" class="p-metal"/>
+    <path d="M19 12l3 3 5-6" class="chk c1"/><path d="M19 23l3 3 5-6" class="chk c2"/><path d="M19 34l3 3 5-6" class="chk c3"/>
+    <path d="M31 12h13M31 23h11M31 34h12" class="p-ink"/></svg>`,
+  pr: `<svg viewBox="0 0 64 44"><rect x="6" y="14" width="38" height="26" rx="2" class="p-box"/><path d="M6 23h38M25 14v9" class="p-tape"/>
+    <rect x="13" y="28" width="22" height="9" rx="1" class="p-label"/><path d="M16 31h14M16 34h9" class="p-ink"/>
+    <g class="stamp"><circle cx="53" cy="11" r="8" class="p-stamp"/><path d="M49 11l3 3 5-6" class="p-stampk"/></g></svg>`,
+};
+
+// ---------- the roof: sawtooth, skylights, smokestacks that smoke while anyone works ----------
+const roofH = () => ($("roof") && $("roof").offsetHeight) || 0;
+function renderRoof(busyFloor) {
+  const r = $("roof"), W = $("floor").clientWidth + 2;
+  r.classList.toggle("idle", !busyFloor);
+  if (r.dataset.w === String(W)) return;
+  r.dataset.w = String(W);
+  const H = 66, base = 66, top = 30, tooth = Math.max(90, Math.min(140, W / Math.max(4, Math.round(W / 120))));
+  let d = `M0 ${base} L0 ${top + 14}`, glass = "", x = 0;
+  for (; x + tooth <= W + 1; x += tooth) {
+    d += ` L${x + tooth} ${top} L${x + tooth} ${top + 14}`;
+    glass += `<path d="M${x + 10} ${top + 13} L${x + tooth - 6} ${top + 3} L${x + tooth - 6} ${top + 12} Z" class="sky"/>`;
+  }
+  d += ` L${W} ${top + 14} L${W} ${base} Z`;
+  const sx = Math.min(140, W * 0.12);
+  let stars = "";
+  for (let i = 0, n = Math.round(W / 60); i < n; i++) { const x = (i * 97 + 31) % W, y = 4 + (i * 37) % 22; stars += `<circle class="star" cx="${x}" cy="${y}" r="${i % 4 ? 0.9 : 1.4}"/>`; }
+  const mx = W - Math.min(90, W * 0.1);
+  r.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
+      <g class="night">${stars}<circle class="moon-d" cx="${mx}" cy="16" r="10"/><circle class="moon-c" cx="${mx + 5}" cy="12" r="9"/></g>
+      <rect x="${sx}" y="6" width="18" height="${top + 10}" rx="2" class="stack"/><rect x="${sx - 2}" y="4" width="22" height="6" rx="2" class="stack-cap"/>
+      <rect x="${sx + 40}" y="14" width="16" height="${top + 2}" rx="2" class="stack"/><rect x="${sx + 38}" y="12" width="20" height="6" rx="2" class="stack-cap"/>
+      <path d="${d}" class="shell"/>${glass}
+    </svg>
+    <span class="puff p1" style="left:${sx + 4}px"></span><span class="puff p2" style="left:${sx + 6}px"></span><span class="puff p3" style="left:${sx + 3}px"></span>
+    <span class="puff p4" style="left:${sx + 42}px"></span><span class="puff p5" style="left:${sx + 44}px"></span>`;
+}
+const bumps = {};
+function bump(what) { bumps[what] = Date.now() + 1600; const el = document.querySelector({ bell: ".bell", door: ".rolldoor", phone: ".phone" }[what]); if (el) { el.classList.remove("go"); void el.offsetWidth; el.classList.add("go"); } }
+const bumping = what => (bumps[what] || 0) > Date.now() ? "go" : "";
+
+// ---------- the order desk (outside the factory) ----------
+let couriersOut = 0; // Scouts out running orders: the clerk stays ducked under the desk until the last one is back
+function clerkOut(delta) {
+  couriersOut = Math.max(0, couriersOut + delta);
+  const c = document.querySelector("#orderdesk .clerk"); if (c) c.classList.toggle("out", couriersOut > 0);
+}
+function renderDesk(by) {
+  const c = snap.counts || {}, finds = (by.sourced || []).length, qs = (by.groom || []).filter(i => !i.idle).length;
+  const scoutActive = !!(snap.busyBots || {})["crew-scout"] || (by.sourced || []).some(i => i.active);
+  $("orderdesk").innerHTML = `<div class="desk">
+      <div class="desk-roof"></div>
+      <div class="desk-head"><div class="txt">
+        <div class="cell-name"><span class="lamp ${scoutActive ? "on" : ""}"></span>Order desk</div>
+        ${statusLine("crew-scout") || `<div class="cell-who"><b>Scout</b> · finds work for the crew</div>`}</div></div>
+      <dl class="desk-stats">
+        <div><dt>Screened, waiting to groom</dt><dd>${c.unscreened ? `<button class="linkish" data-open-deskq title="See the tickets waiting for Triage">${c.unscreened}</button>` : 0}</dd></div>
+        <div><dt title="Scout cards Triage hasn't groomed">Scout finds to groom</dt><dd>${finds}</dd></div>
+        <div><dt>Turned away</dt><dd>${c.rejected ?? 0}</dd></div>
+      </dl>
+      <div class="counter" aria-hidden="true">
+        <span class="clerk ${couriersOut ? "out" : ""}">${avatar("crew-scout", 46, scoutActive ? "working" : "")}</span>
+        <svg class="tray" viewBox="0 0 40 20" width="40" height="20"><rect x="6" y="2" width="26" height="9" rx="1" class="paper"/><rect x="4" y="5" width="28" height="9" rx="1" class="paper"/>
+          <path d="M2 10 H38 L35 19 H5 Z" class="trayfill"/></svg>
+        <svg class="bell ${bumping("bell")}" viewBox="0 0 28 22" width="28" height="22"><rect x="13" y="1" width="2" height="4" rx="1" class="bellk"/>
+          <path d="M3 18 Q4 5 14 5 Q24 5 25 18 Z" class="bellb"/><rect x="1" y="18" width="26" height="3" rx="1.5" class="bellk"/></svg>
+        <div class="countertop"></div><div class="counterfront"></div>
+      </div>
+    </div>`;
+}
+
+// ---------- the shipping dock (outside the factory: people review and merge) ----------
+const dockSeen = new Set(); // parcels already on the dock: only new arrivals play the drop-in (every snapshot re-renders it)
+function renderDock(by) {
+  const repairing = new Set(svcCards().map(c => c.pr).filter(Boolean));
+  (by.dock || []).forEach(i => { if (repairing.has(i.prNumber)) dockSeen.delete(i.id); });
+  const waiting = (by.dock || []).filter(i => !repairing.has(i.prNumber)).sort((a, b) => (a.touched || 0) - (b.touched || 0));
+  const merged = (by.shipped || []).length, approved = waiting.filter(i => i.review === "APPROVED").length;
+  const oldest = waiting.length ? ago(waiting[0].touched) : "—";
+  const el = $("shipdock"), left = geo.end.dir < 0 && innerWidth > 760;
+  el.classList.toggle("beside", left);
+  if (left) { const lastRow = geo.cells[geo.cells.length - 1]; el.style.top = (lastRow.y + 1 + roofH()) + "px"; el.style.setProperty("--belt-y", (lastRow.by - lastRow.y) + "px"); }
+  else { el.style.top = ""; }
+  const reviewChip = i => i.review === "APPROVED" ? `<span class="chip ok">approved</span>` : i.review === "CHANGES_REQUESTED" ? `<span class="chip bad">changes asked</span>` : `<span class="chip">in review</span>`;
+  el.innerHTML = `<div class="desk dockbox">
+      <div class="desk-roof dock-roof"></div>
+      <div class="desk-head"><span class="dock-ico" aria-hidden="true">⇢</span><div class="txt">
+        <div class="cell-name">Shipping dock</div></div></div>
+      <dl class="desk-stats">
+        <div><dt>PRs waiting on people</dt><dd>${waiting.length ? `<a class="linkish" href="#/board">${waiting.length}</a>` : 0}</dd></div>
+        <div><dt>Approved, not merged</dt><dd>${approved}</dd></div>
+        <div><dt>Oldest wait</dt><dd>${oldest}</dd></div>
+        <div><dt>Merged this week</dt><dd><a class="linkish ok" href="#/shipped">${merged}</a></dd></div>
+      </dl>
+      ${left ? "" : `<div class="dock-list">${waiting.slice(0, 6).map(i => `<button class="dock-row" data-id="${esc(i.id)}" title="${esc(i.title || "")}">
+          <span class="t">${esc(i.title || i.id)}</span><span class="m">#${i.prNumber || "?"} · ${ago(i.touched)} ${reviewChip(i)}</span></button>`).join("")}</div>`}
+      <div class="dockfront">
+        <div class="doorframe" aria-hidden="true"><div class="rolldoor ${bumping("door")}"></div></div>
+        <div class="parcels" aria-label="${waiting.length} PR${waiting.length === 1 ? "" : "s"} waiting">${waiting.slice(0, 6).map((i, k) => {
+          const tip = `#${i.prNumber || "?"} · ${i.title || i.id} · waiting ${ago(i.touched)}${i.review === "APPROVED" ? " · approved" : ""}`;
+          const fresh = !dockSeen.has(i.id) ? " new" : "";
+          return `<button type="button" class="parcel${fresh}" style="--k:${k}" data-id="${esc(i.id)}" title="${esc(tip)}" aria-label="Open ${esc(tip)}">${pieceHTML("dock")}</button>`;
+        }).join("")}${waiting.length > 6 ? `<span class="parcel-more">+${waiting.length - 6}</span>` : ""}</div>
+      </div>
+    </div>`;
+  waiting.forEach(i => dockSeen.add(i.id));
+}
+
+// ---------- customer service (outside, under the dock): Customer Service answers when a shipped PR comes back ----------
+// One "call" = one keeper fix run (bin/pr-keeper) on a PR with red CI, a conflict with main or review comments.
+const SERVICE = "panel:service", PRB = "crew-customer-service";
+const callSeen = new Set(); let callsPrimed = false;
+const callKey = c => c.pr + ":" + c.startedAt;
+function callWhat(c) {
+  return (c.kinds || []).map(k => k === "merge main" ? "merge conflict" : k.startsWith("CI: ") ? "red CI (" + k.slice(4) + ")"
+    : k.startsWith("comments ") ? (n => n + " review comment" + (n === 1 ? "" : "s"))(k.slice(9).split(",").length)
+    : k === "changes from the user" ? "your changes" : k).join(" + ") || "a fix";
+}
+function callChip(c) {
+  if (c.open) return `<span class="chip live">on the phone</span>`;
+  const o = c.outcome || "";
+  if (["pushed", "done", "fixed"].includes(o)) return c.reverify === "asked" ? `<span class="chip warn" title="Product code changed after verification, so it went back to the Verifier">pushed · sent to Verifier</span>`
+    : `<span class="chip ok">fixed · pushed</span>`;
+  if (o === "blocked") return c.verdict === "retried" ? `<span class="chip">retried</span>` : c.verdict === "stuck" ? `<span class="chip">stuck on Customer Service</span>` : `<span class="chip bad">passed to you</span>`;
+  if (o === "committed") return `<span class="chip">committed</span>`;
+  return `<span class="chip bad">${esc(o || "no result")}</span>`;
+}
+// What's at the desk: the keeper's fix runs, plus the PR Customer Service's own chat is on right now (from its latest
+// step, e.g. `pr-keeper fix 161648` or `gh pr view 167297`), so a busy bot always has a box you can click (user, 2026-11-18).
+let svcFocus = null; // {pr, since}: the last PR its current turn named
+const svcItemFor = pr => pr && snap.items.find(i => i.prNumber === pr);
+function svcCards() {
+  const sv = snap.service || {}, onCall = sv.onCall || [], bb = (snap.busyBots || {})[PRB];
+  if (!bb) { svcFocus = null; return onCall; }
+  const step = (bb.step && bb.step.text) || "";
+  const m = step.match(/(?:#|\bPR[ #]?|pr-keeper \w+ |pull\/|pr (?:view|diff|checks|edit|comment) )(\d{5,7})\b/i);
+  if (m) svcFocus = { pr: +m[1], since: bb.since };
+  else if (svcFocus && svcFocus.since !== bb.since) svcFocus = null;
+  if (svcFocus && onCall.some(c => c.pr === svcFocus.pr)) return onCall;
+  const since = (bb.since || Date.now()) / 1000;
+  if (!svcFocus && onCall.length) return onCall;
+  const pr = svcFocus && svcFocus.pr, it = svcItemFor(pr), past = pr && (sv.calls || []).find(c => c.pr === pr);
+  return [{ pr, chat: true, open: true, startedAt: since, ticket: it ? it.id : past && past.ticket,
+    title: pr ? (it && it.title) || (past && past.title) || "PR #" + pr : "Keeper pass",
+    kinds: [pr ? "in its chat" : "checking " + (sv.tracked || 0) + " PRs"], live: { calls: null, last: step || "Thinking", at: (bb.step && bb.step.at) || since } }].concat(onCall);
+}
+const callTitle = c => c.title || (c.ticket && !String(c.ticket).startsWith("keeper-") ? c.ticket : "PR #" + c.pr);
+const PHONE = `<svg viewBox="0 0 34 24" width="34" height="24"><path d="M3 23 L6 11 H28 L31 23 Z" class="ph-base"/>
+    <rect x="11" y="14" width="3" height="2" rx=".5" class="ph-keys"/><rect x="15.5" y="14" width="3" height="2" rx=".5" class="ph-keys"/><rect x="20" y="14" width="3" height="2" rx=".5" class="ph-keys"/>
+    <rect x="11" y="18" width="3" height="2" rx=".5" class="ph-keys"/><rect x="15.5" y="18" width="3" height="2" rx=".5" class="ph-keys"/><rect x="20" y="18" width="3" height="2" rx=".5" class="ph-keys"/>
+    <circle cx="27" cy="14.5" r="1.4" class="ph-lamp"/>
+    <path class="handset" d="M3 9 Q3 4 7 4 H27 Q31 4 31 9 V10 H25 V8 H9 V10 H3 Z" fill="#3d3d3a"/></svg>`;
+const HEADSET = `<svg class="headset" viewBox="0 0 50 34"><path d="M7 20 Q7 3 25 3 Q43 3 43 20" class="band"/>
+    <rect x="3" y="17" width="7" height="11" rx="3" class="cup"/><rect x="40" y="17" width="7" height="11" rx="3" class="cup"/>
+    <path d="M6 27 Q8 33 17 32" class="mic"/><circle cx="18" cy="32" r="2" class="tip"/></svg>`;
+function renderService() {
+  const el = $("service"); if (!el) return;
+  const sv = snap.service || { calls: [], onCall: [], tracked: 0, flagged: 0, fixed: 0, escalated: 0 };
+  const onCall = svcCards(); // only what's being worked now (user, 2026-11-18); history lives in the panel
+  const busy = onCall.length > 0 || !!(snap.busyBots || {})[PRB];
+  // Only a real keeper fix run rings the phone and drops a box. The chat stand-in card changes PR every few steps
+  // during a pass, which re-rang and re-dropped constantly (user, 2026-11-18).
+  const realCalls = onCall.filter(c => !c.chat);
+  const newCalls = new Set(callsPrimed ? realCalls.filter(c => !callSeen.has(callKey(c))).map(callKey) : []), fresh = newCalls.size > 0;
+  (sv.calls || []).concat(realCalls).forEach(c => callSeen.add(callKey(c))); callsPrimed = true;
+  const lead = onCall.filter(c => c.live && c.live.last).sort((a, b) => b.live.at - a.live.at)[0];
+  const who = lead ? `<div class="cell-status" title="${esc(botName(PRB))}${lead.pr ? " on #" + lead.pr : ""}: ${esc(lead.live.last)}"><span class="spin"></span>Working · ${onCall.length === 1 ? "" : onCall.length + " calls · "}${lead.pr ? "#" + lead.pr + " · " : ""}${esc(lead.live.last)}</div>`
+    : onCall.length ? `<div class="cell-status"><span class="spin"></span>Working · ${onCall.length === 1 ? "a call" : onCall.length + " calls"} · starting</div>`
+    : statusLine(PRB) || `<div class="cell-who"><b>${esc(botName(PRB))}</b> · fixes PRs that come back</div>`;
+  const w = el.clientWidth || 320, perCol = w - 24 >= 290 ? 2 : 1, cap = perCol * 2;
+  const shown = onCall.length > cap ? onCall.slice(0, cap - 1) : onCall; // overflow: the last slot becomes "+N more", like the stations
+  el.innerHTML = `<div class="desk svcbox">
+      <div class="desk-roof svc-roof"></div>
+      <div class="desk-head"><div class="txt">
+        <div class="cell-name"><span class="lamp ${busy ? "on" : ""}"></span>Customer service</div>${who}
+        <div class="svc-meta" title="Open PRs its keeper pass checks every 10 min">Watching ${sv.tracked} PRs · ${sv.fixed} fixed this week${sv.flagged ? ` · <button class="linkish" data-open-service>${sv.flagged} for you</button>` : ""}</div></div>
+        <button class="count ${onCall.length ? "hot" : ""}" data-open-service title="See every call at Customer service">${onCall.length}</button></div>
+      ${onCall.length ? `<div class="svc-list" style="--percol:${perCol}">${shown.map(c => { const it = svcItemFor(c.pr); return `<button class="svc-row ${c.open ? "oncall" : ""}" ${it ? `data-id="${esc(it.id)}"` : "data-open-service"} title="${esc(callTitle(c))}${it ? " · open ticket details" : ""}">
+          <span class="t">${esc(callTitle(c))}</span><span class="m">${c.pr ? "#" + c.pr + " · " : ""}${esc(callWhat(c))} ${callChip(c)}</span>
+          ${c.open ? `<span class="cell-status svc-step"><span class="spin"></span>Working · <span data-since="${c.startedAt * 1000}">${elapsed(c.startedAt * 1000)}</span>${c.live ? `${c.live.calls == null ? "" : ` · ${c.live.calls} step${c.live.calls === 1 ? "" : "s"}`} · ${esc(c.live.last || "Thinking")}` : " · starting"}</span>` : ""}</button>`; }).join("")}${onCall.length > shown.length ? `<button class="more-tile" data-open-service>+${onCall.length - shown.length} more</button>` : ""}</div>`
+        : ""}
+      <div class="counter">
+        <span class="repairs" aria-label="${onCall.length} PR${onCall.length === 1 ? "" : "s"} being fixed">${onCall.slice(0, onCall.length > 2 ? 1 : 2).map(c =>
+          `<button type="button" class="parcel${newCalls.has(callKey(c)) ? " new" : ""}" data-open-service title="${esc((c.pr ? "#" + c.pr + " · " : "") + callTitle(c) + " · " + callWhat(c))}">${pieceHTML("dock")}</button>`).join("")}${onCall.length > 2 ? `<span class="parcel-more">+${onCall.length - 1}</span>` : ""}</span>
+        <span class="clerk" aria-hidden="true">${avatar(PRB, 46, busy ? "working" : "")}${HEADSET}</span>
+        <span class="phone ${onCall.length ? "oncall" : ""} ${bumping("phone")}" role="button" tabindex="0" data-open-service title="${onCall.length ? "On the phone: " + esc(onCall.map(c => "#" + c.pr).join(", ")) : "Call log"}">${PHONE}</span>
+        <div class="countertop"></div><div class="counterfront"></div>
+      </div>
+    </div>`;
+  if (fresh) bump("phone");
+}
+// the Order desk's waiting list: tickets that passed intake's rules and Triage hasn't screened or groomed yet
+const DESKQ = "panel:deskq";
+function openDeskQueue() { openId = DESKQ; renderDeskQueue(); $("drawer").classList.add("open"); }
+function renderDeskQueue() {
+  const rows = snap.toScreen || [], n = (snap.counts || {}).unscreened ?? rows.length;
+  const src = r => ({ "cowork-web": "CoWork Web component", "factory": "snowbots-factory label", "agents-quality-intake": "agents-quality-intake", "scout": "Scout card", "out-of-scope": "crew side finding" })[r.source] || r.source || "";
+  const row = r => `<li><div class="h">${r.url ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.id)}</a>` : `<b>${esc(r.id)}</b>`}
+      ${r.toGroom ? `<span class="chip ok" title="Passed Triage's title screen: a full groom (code, root cause, test plan) comes next">screened · grooming next</span>` : `<span class="chip" title="Triage hasn't read its title yet: it'll be screened in or out first">not screened yet</span>`}</div>
+    <div class="s">${esc(r.title || "(no title)")}</div>
+    <div class="sub">${esc([r.type, r.priority, src(r) + (r.alsoIn.length ? " + " + r.alsoIn.length : ""), r.assignee ? "assigned to " + r.assignee : "", r.firstSeen ? "in since " + new Date(r.firstSeen).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""].filter(Boolean).join(" · "))}</div></li>`;
+  $("drawerBody").innerHTML = `<div class="deskq"><h3 style="margin:0">Waiting at the Order desk</h3>
+    <div class="sub" style="margin-top:4px">${n} ticket${n === 1 ? "" : "s"} passed intake's rules and Triage hasn't groomed ${n === 1 ? "it" : "them"} yet. Triage screens titles and grooms on its passes at :10 and :40, weekdays 9–5:40. Intake pulls Jira at the start of each pass.</div>
+    <div class="sub" style="margin-top:6px"><b>Not screened yet</b>: Triage reads each title first and drops the clear misses (work outside the Southern Harvest scope, owned by someone, not a platform change). <b>Screened · grooming next</b>: it passed, and Triage's next step is the full groom (find the code, the cause and a test plan), which makes it ready or turns it away.</div>
+    ${rows.length ? `<ul class="svc-log" style="margin-top:12px">${rows.map(row).join("")}</ul>` : `<div class="empty" style="margin-top:12px">Nothing waiting.</div>`}
+    ${n > rows.length ? `<div class="sub" style="margin-top:8px">+${n - rows.length} more not shown.</div>` : ""}</div>`;
+}
+function openService() { openId = SERVICE; renderServicePanel(); $("drawer").classList.add("open"); }
+// your reply to a "Passed to you" item: bin/pr-keeper answer starts a fix run with your words as the change (local mode)
+const svcAns = {};
+const svcKey = d => d.pr + "|" + d.ref;
+function svcAnswerHTML(d) {
+  if (!LOCAL || !d.ref) return "";
+  const k = svcKey(d), a = svcAns[k] || {};
+  if (a.done) return `<div class="sentnote" style="margin-top:8px">${esc(a.done)}</div>`;
+  if (!a.open) return `<div class="wact svc-act"><button class="btn" data-svc-open="${esc(k)}">Respond…</button>
+    <button class="btn" data-svc-dismiss="${esc(k)}" ${a.busy ? "disabled" : ""} title="${d.ref.startsWith("run:") ? "Drop it from this list; nothing is pushed" : "Mark the comment as needing no change"}">${a.busy ? "Dropping…" : "No change needed"}</button>
+    ${a.err ? `<div class="err">${esc(a.err)}</div>` : ""}</div>`;
+  return `<div class="svc-ans"><label class="sub" for="sa-${esc(k)}">Your answer. Customer Service starts a fix run on #${d.pr} with it as the change.</label>
+    <textarea id="sa-${esc(k)}" data-svc-key="${esc(k)}" rows="3" placeholder="e.g. Go with the one-place version; the highlight change is fine." ${a.busy ? "disabled" : ""}>${esc(a.text || "")}</textarea>
+    ${a.err ? `<div class="err">${esc(a.err)}</div>` : ""}
+    <div class="wact"><button class="btn primary" data-svc-send="${esc(k)}" ${a.busy || !(a.text || "").trim() ? "disabled" : ""}>${a.busy ? "Starting fix run…" : "Send"}</button>
+    <button class="btn" data-svc-cancel="${esc(k)}" ${a.busy ? "disabled" : ""}>Cancel</button></div></div>`;
+}
+async function svcAnswer(k, dismiss) {
+  const d = ((snap.service || {}).decisions || []).find(x => svcKey(x) === k); if (!d) return;
+  const a = svcAns[k] = Object.assign(svcAns[k] || {}, { busy: true, err: "" }); renderServicePanel();
+  try {
+    const r = await fetch("/api/service/answer", { method: "POST", headers: { "Content-Type": "application/json", "X-Factory-Token": LOCAL.token },
+      body: JSON.stringify({ pr: d.pr, ref: d.ref, text: dismiss ? "" : a.text || "", dismiss: !!dismiss }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Customer Service couldn't take it");
+    a.busy = false; a.open = false; a.done = dismiss ? "Dropped: no change." : "Sent. " + (j.out || "Fix run started.");
+  } catch (e) { a.busy = false; a.err = e.message + ". Nothing changed."; }
+  if (openId === SERVICE) renderServicePanel();
+}
+function renderServicePanel() {
+  const fa = document.activeElement, fk = fa && fa.dataset && fa.dataset.svcKey, fc = fk ? fa.selectionStart : 0;
+  if (fk) requestAnimationFrame(() => { const t = $("drawerBody").querySelector(`textarea[data-svc-key="${CSS.escape(fk)}"]`); if (t) { t.focus(); try { t.setSelectionRange(fc, fc); } catch {} } });
+  const sv = snap.service || { calls: [] }, calls = sv.calls || [];
+  const row = c => `<li class="${c.open ? "oncall" : ""}"><div class="h"><a href="${esc(c.url)}" target="_blank" rel="noopener">#${c.pr}</a>
+      <span>${esc(callTitle(c))}</span>${callChip(c)}</div>
+    <div class="sub">${esc(callWhat(c))} · called ${esc(ago(c.startedAt) === "now" ? "just now" : ago(c.startedAt) + " ago")}${c.finishedAt ? " · took " + esc(Math.max(1, Math.round((c.finishedAt - c.startedAt) / 60))) + " min" : ""}</div>
+    ${c.summary ? `<div class="s">${esc(c.summary)}</div>` : ""}</li>`;
+  $("drawerBody").innerHTML = `<div class="st-panel-head"><span class="clerk-lg">${avatar(PRB, 40, (sv.onCall || []).length ? "working" : "")}</span><div>
+      <h3 style="margin:0">Customer service</h3>
+      <div class="cell-who">${esc(botName(PRB))} · keeper pass every 10 min</div>
+      <div class="sub">${sv.tracked} open PRs watched · ${sv.fixed} fixed this week · ${sv.flagged} comments flagged for you</div></div></div>
+    <div class="summary" style="margin-top:10px">When a shipped PR comes back (CI goes red, it conflicts with main, or a reviewer leaves comments), Customer Service picks up the call and starts a fix run on the PR's own branch. Clear fixes get pushed. Judgment calls get your approved defaults and are listed so you can overrule them, and Customer Service never replies on or resolves GitHub threads.</div>
+    <h4 style="margin-top:14px">Passed to you (${(sv.decisions || []).length})</h4>
+    ${(sv.decisions || []).length ? `<ul class="svc-log">${sv.decisions.map(d => `<li><div class="h"><a href="${esc(d.url)}" target="_blank" rel="noopener">#${d.pr}</a>
+        <span>${esc(d.title || "")}</span><span class="chip bad">${esc(d.kind.startsWith("merge") ? "merge conflict" : d.kind)}</span></div>
+        <div class="s">${esc(d.why)}</div>${svcAnswerHTML(d)}</li>`).join("")}</ul>` : `<div class="empty">Nothing needs you.</div>`}
+    ${(sv.stuck || []).length ? `<h4 style="margin-top:14px">Stuck on Customer Service's side (${sv.stuck.length})</h4>
+      <div class="sub">A tool or the branch got in the way. These aren't questions for you; Customer Service needs a fix to its setup.</div>
+      <ul class="svc-log" style="margin-top:8px">${sv.stuck.map(d => `<li><div class="h"><a href="${esc(d.url)}" target="_blank" rel="noopener">#${d.pr}</a>
+        <span>${esc(d.title || "")}</span><span class="chip">stuck</span></div><div class="s">${esc(d.why)}</div></li>`).join("")}</ul>` : ""}
+    <h4 style="margin-top:14px">Calls this week</h4>
+    ${calls.length ? `<ul class="svc-log">${calls.map(row).join("")}</ul>` : `<div class="empty">No calls this week.</div>`}`;
+}
+
+// ---------- the Field Engineer (outside, in the yard): watches what shipped, out in prod ----------
+// bin/field-engineer pass, once each weekday morning: each prod deploy (new build vs the one it replaced), OKR impact
+// checks, events that went dark, and on Mondays the KR scorecard and the feature engagement table.
+const FIELD = "panel:field", FEB = "field-engineer";
+const fldTs = t => t ? Date.parse(t) / 1000 : null;
+const fldPct = (x, d = 1) => x == null ? "–" : (x * 100).toFixed(d) + "%";
+const FLD_KIND = { regression: "regression", dark: "went dark", "new-event": "new event", engagement: "engagement" };
+function fldSpark(series) {
+  const v = (series || []).filter(x => x != null); if (v.length < 2) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), W = 90, H = 22, sx = W / (v.length - 1);
+  const y = x => hi === lo ? H / 2 : H - 2 - (x - lo) / (hi - lo) * (H - 4);
+  return `<svg class="fld-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${v.map((x, i) => (i ? "L" : "M") + (i * sx).toFixed(1) + " " + y(x).toFixed(1)).join(" ")}"/></svg>`;
+}
+const FLD_VEST = `<svg class="vest" viewBox="0 0 40 24" aria-hidden="true">
+    <path class="panel" d="M3 4 Q3 1 7 0 L15 0 L19 13 L19 24 L4 24 Q2 24 2 21 Z"/><path class="panel" d="M37 4 Q37 1 33 0 L25 0 L21 13 L21 24 L36 24 Q38 24 38 21 Z"/>
+    <rect class="strip" x="2.5" y="11" width="16" height="3"/><rect class="strip" x="21.5" y="11" width="16" height="3"/>
+    <rect class="strip" x="2.5" y="17.5" width="16.5" height="3"/><rect class="strip" x="21" y="17.5" width="16.5" height="3"/>
+    <line class="seam" x1="20" y1="13" x2="20" y2="24"/></svg>`;
+const feAvatar = (size, cls) => `<span class="fe-wear">${avatar(FEB, size, cls)}${FLD_VEST}</span>`;
+function fldVal(m, v = m.value) {
+  if (v == null) return "–";
+  return m.fmt === "pct" ? fldPct(v) : m.fmt === "pct2" ? fldPct(v, 2) : m.fmt === "ms" ? (v >= 1000 ? (v / 1000).toFixed(1) + " s" : Math.round(v) + " ms") : Math.round(v).toLocaleString();
+}
+function fldDelta(m) { // change vs last week, green when it moved the right way
+  if (m.prev == null || m.value == null || m.prev === 0) return "";
+  const ch = m.value / m.prev - 1; if (Math.abs(ch) < 0.005) return `<span class="fld-d">flat</span>`;
+  const good = (ch > 0) === (m.better !== "down");
+  return `<span class="fld-d ${good ? "good" : "bad"}">${ch > 0 ? "▲" : "▼"} ${fldPct(Math.abs(ch), 0)}</span>`;
+}
+const fldRegs = f => (f.open || []).filter(a => a.kind === "regression");
+const fldWhat = a => a.text.replace(/^after deploy \S+ \([^)]*\): /, "").replace(/ \(errors carry no build[^)]*\)/, "");
+const fldWhen = a => { const m = a.text.match(/^after deploy \S+ \(([^)]*)\)/); return m ? "deploy " + m[1] : ""; };
+function renderField() {
+  const el = $("field"); if (!el) return;
+  const f = snap.field;
+  const busy = !!(snap.busyBots || {})[FEB];
+  if (!f) { el.innerHTML = `<div class="desk fldbox"><div class="desk-roof fld-roof"></div><div class="cell-name"><span class="lamp"></span>Field Engineer</div>
+      <div class="cell-who">Hasn't inspected prod yet</div></div>`; return; }
+  const regs = fldRegs(f);
+  const who = statusLine(FEB) || `<div class="cell-who"><b>${esc(botName(FEB))}</b> · checks prod after it ships</div>`;
+  el.innerHTML = `<div class="desk fldbox ${busy ? "busy" : ""}">
+      <div class="desk-roof fld-roof"></div>
+      <div class="desk-head"><div class="txt">
+        <div class="cell-name"><span class="lamp ${busy ? "on" : ""}"></span>Field Engineer</div>${who}
+        <div class="fld-meta">${f.lastPass ? `Inspected ${esc(ago(fldTs(f.lastPass)))} ago` : "Not inspected yet"} · <button class="linkish" data-open-field>Show details</button></div></div>
+        <button class="count ${regs.length ? "hot" : ""}" data-open-field title="Open regressions">${regs.length}</button></div>
+      ${regs.length ? `<div class="fld-list">${regs.slice(0, 2).map(a => `<button class="fld-row bad" data-open-field title="${esc(a.text)}">
+          <span class="t">${esc(fldWhat(a))}</span><span class="m">regression · ${esc(fldWhen(a))}</span></button>`).join("")}${regs.length > 2 ? `<button class="more-tile" data-open-field>+${regs.length - 2} more</button>` : ""}</div>` : ""}
+      <div class="bench">${feAvatar(46, busy ? "working" : "")}</div>
+    </div>`;
+}
+function openField() { openId = FIELD; renderFieldPanel(); $("drawer").classList.add("open"); }
+function renderFieldPanel() {
+  const f = snap.field || {}, regs = fldRegs(f);
+  const other = (f.open || []).filter(a => a.kind !== "regression" && a.kind !== "engagement"), eng = (f.open || []).filter(a => a.kind === "engagement");
+  const alertRow = a => `<li><div class="h"><span class="chip ${a.kind === "regression" ? "bad" : a.kind === "dark" ? "warn" : ""}">${esc(FLD_KIND[a.kind] || a.kind)}</span>
+      <span class="sub">${esc(fldWhen(a) || "opened " + ago(fldTs(a.opened)) + " ago")}${a.why ? " · " + esc(a.why) : ""}</span></div><div class="s">${esc(fldWhat(a))}</div></li>`;
+  const metric = m => `<div class="fld-card"><div class="l">${esc(m.label)} <span class="kr">KR ${esc(m.kr)}</span></div>
+      <div class="v">${fldVal(m)} ${fldDelta(m)}</div>${m.series ? fldSpark(m.series) : ""}
+      <div class="n">${esc([m.target ? "target " + m.target : "", m.note || ""].filter(Boolean).join(" · "))}</div></div>`;
+  const feat = x => `<tr class="${(x.flags || []).length ? "flag" : ""}" title="${esc((x.flags || []).join("; "))}"><td>${esc(x.name)}${x.launched ? ` <span class="chip">new ${esc(x.launched)}</span>` : ""}</td>
+      <td class="n">${(x.usedUsers || 0).toLocaleString()}</td><td class="n">${fldPct(x.shareOfSenders)}</td><td class="n">${fldPct(x.repeat, 0)}</td>
+      <td class="n">${x.change4w == null ? "–" : (x.change4w >= 0 ? "+" : "") + fldPct(x.change4w, 0)}</td><td>${fldSpark(x.series)}</td></tr>`;
+  const imp = i => `<li><div class="h"><b>${esc(i.jira || i.card)}</b>${i.pr ? `<span>#${esc(i.pr)}</span>` : ""}<span class="chip ${i.result === "moved" ? "ok" : i.result === "hurt" ? "bad" : ""}">${esc(i.result || i.stage || "")}</span></div>
+      ${i.waiting && !i.result ? `<div class="sub">${esc(i.waiting)}</div>` : ""}</li>`;
+  const checked = (f.deploys || []).filter(d => d.checked), last = checked[0];
+  const handled = (f.closed || []).filter(a => a.kind === "regression" && Date.now() / 1000 - (fldTs(a.closed) || 0) < 14 * 86400);
+  const closedRest = (f.closed || []).filter(a => !handled.includes(a));
+  const wk = (f.features || [])[0] && f.features[0].wk;
+  $("drawerBody").innerHTML = `<div class="st-panel-head"><span class="clerk-lg">${feAvatar(40, "")}</span><div>
+      <h3 style="margin:0">Field Engineer</h3>
+      <div class="cell-who">${esc(botName(FEB))} · inspects prod each weekday morning${f.nextWalk ? ` · next ${esc(new Date(f.nextWalk * 1000).toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }))}` : ""}</div>
+      <div class="sub">Inspected ${f.lastPass ? esc(ago(fldTs(f.lastPass))) + " ago" : "never"} · metrics ${f.lastWeekly ? "from " + esc(ago(fldTs(f.lastWeekly))) + " ago" : "not run yet"}</div></div></div>
+    <h4 style="margin-top:14px">How CoWork is doing${wk ? ` · full weeks to ${esc(wk)}` : ""}</h4>
+    ${(f.metrics || []).length ? `<div class="fld-cards">${f.metrics.map(metric).join("")}</div><div class="sub" style="margin-top:6px">Change is against the week before; green means it moved the right way.</div>` : `<div class="empty">The Monday run hasn't happened yet.</div>`}
+    <h4 style="margin-top:16px">Regressions (${regs.length} open${handled.length ? `, ${handled.length} handled` : ""})</h4>
+    ${regs.length || handled.length ? `<ul class="svc-log">${regs.map(alertRow).join("")}${handled.map(a => `<li><div class="h"><span class="chip ok">handled</span>
+        <span class="sub">${esc(fldWhen(a))}</span></div><div class="s">${esc(fldWhat(a))}</div><div class="sub" style="margin-top:4px">${esc(a.why || "closed")}</div></li>`).join("")}</ul>`
+      : `<div class="empty">Nothing got worse after a deploy.</div>`}
+    <div class="sub" style="margin-top:6px">Every prod deploy is checked 3 days in: the new build against the one it replaced.${last ? ` ${checked.length} checked so far; the latest, ${esc(last.day)}, ${last.status === "ok" ? "had nothing regress" : "had " + esc(last.findings) + " regression" + (last.findings === 1 ? "" : "s")}.` : ""}</div>
+    ${other.length ? `<h4 style="margin-top:16px">Other alerts (${other.length})</h4><ul class="svc-log">${other.map(alertRow).join("")}</ul>` : ""}
+    <h4 style="margin-top:16px">Feature engagement</h4>
+    <div class="sub">Users in the week, share of senders, repeat (also used it in one of the 3 weeks before), change over 4 weeks, 8-week trend.</div>
+    ${(f.features || []).length ? `<table class="fld-table" style="margin-top:6px"><thead><tr><th>Feature</th><th>Users</th><th>Senders</th><th>Repeat</th><th>4w</th><th>8 wk</th></tr></thead>
+      <tbody>${f.features.map(feat).join("")}</tbody></table>` : `<div class="empty">The Monday run hasn't happened yet.</div>`}
+    ${eng.length ? `<h4 style="margin-top:16px">Engagement flags (${eng.length})</h4><ul class="svc-log">${eng.map(alertRow).join("")}</ul>` : ""}
+    <h4 style="margin-top:16px">OKR impact checks</h4>
+    ${(f.impact || []).length ? `<ul class="svc-log">${f.impact.map(imp).join("")}</ul>` : `<div class="empty">No picked OKR idea has shipped yet.</div>`}
+    ${closedRest.length ? `<h4 style="margin-top:16px">Closed</h4><ul class="svc-log">${closedRest.slice(0, 10).map(alertRow).join("")}</ul>` : ""}`;
+}
+
+// ---------- flights along the belt ----------
+function lenOf(station) {
+  if (station === "shipped" || station === "dock") return geo.total;
+  const c = geo.cells.find(c => c.id === station);
+  return c ? c.len : 0; // the Order desk, or new: in through the door
+}
+function fly(id, from, to, live) {
+  if (!geo || view !== "floor") return;
+  const path = $("beltPath"); if (!path) return;
+  const it = snap.items.find(i => i.id === id) || { id };
+  const a = lenOf(from), b = lenOf(to);
+  const dest = live ? document.querySelector(`#floor .bay .crate[data-id="${CSS.escape(id)}"]`) : null;
+  if (dest) dest.classList.add("hidden-for-flight");
+  const onLine = st => FLOOR.includes(st) || st === "dock" || st === "shipped"; // anything else is the Order desk
+  const courier = !onLine(from) && to === "ready"; // Scout runs new orders to the Dispatcher
+  const el = document.createElement("div");
+  el.className = "crate flyer";
+  el.style.setProperty("--cw", "170px");
+  el.innerHTML = pieceHTML(to && PIECE_OF[to] ? to : from) + `<span class="cbody"><span class="ctitle">${esc(it.title || it.summary || id)}</span><span class="cmeta"><span class="cid">${esc(id)}</span>${it.okr && it.okr.kr ? `<span class="ctag">· KR ${esc(it.okr.kr)}</span>` : ""}</span></span>`;
+  let runner = null;
+  if (courier) { runner = document.createElement("div"); runner.className = "runner"; runner.innerHTML = avatar("crew-scout", 40, "running"); }
+  const tag = document.createElement("div");
+  tag.className = "flytag";
+  tag.textContent = `${onLine(from) ? stationName(from) : "Order desk"} → ${to === null ? "off the line" : onLine(to) ? stationName(to) : "Order desk"}`;
+  const go = () => {
+  $("floor").append(el, tag);
+  if (runner) $("floor").append(runner);
+  flying++; $("belt").classList.add("fast"); $("belt").classList.remove("still");
+  const dur = courier ? 2600 : Math.min(4200, 1000 + Math.abs(b - a) * 1.3);
+  const t0 = performance.now();
+  const ease = t => t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  (function step(now) {
+    const t = Math.min(1, (now - t0) / dur), p = path.getPointAtLength(a + (b - a) * ease(t));
+    if (runner) { // Scout walks on the belt, crate held overhead
+      runner.style.left = (p.x - 20) + "px"; runner.style.top = (p.y - 34) + "px";
+      el.style.left = (p.x - 85) + "px"; el.style.top = (p.y - 102) + "px";
+      tag.style.left = (p.x - 44) + "px"; tag.style.top = (p.y - 128) + "px";
+    } else {
+      el.style.left = (p.x - 85) + "px"; el.style.top = (p.y - 48) + "px";
+      tag.style.left = (p.x - 44) + "px"; tag.style.top = (p.y - 74) + "px";
+    }
+    if (t < 1) return requestAnimationFrame(step);
+    el.remove(); tag.remove();
+    if (runner) walkBack(runner, b);
+    if (dest && dest.isConnected) { dest.classList.remove("hidden-for-flight"); dest.classList.add("landed"); }
+    if (--flying === 0) { $("belt").classList.remove("fast"); renderBeltState(); }
+  })(t0);
+  };
+  if (courier) { clerkOut(1); setTimeout(go, 500); } else go(); // Scout ducks under the desk, then comes out the door
+}
+function walkBack(runner, from) { // empty-handed back to the Order desk, then gone
+  const path = $("beltPath"), t0 = performance.now(), dur = 1800;
+  runner.classList.add("back");
+  (function step(now) {
+    const t = Math.min(1, (now - t0) / dur), p = path.getPointAtLength(from * (1 - t));
+    runner.style.left = (p.x - 20) + "px"; runner.style.top = (p.y - 34) + "px";
+    runner.style.opacity = t > .85 ? String((1 - t) / .15) : "1";
+    if (t < 1) return requestAnimationFrame(step);
+    runner.remove(); clerkOut(-1); // back behind the desk
+  })(t0);
+}
+function renderBeltState() { $("belt").classList.toggle("still", !snap.items.some(i => i.active && FLOOR.includes(i.station)) && !flying); }
+
+// ---------- board ----------
+// Customer Service pushed a fix after the Verifier passed this PR and asked for a re-check (bin/pr-keeper reverify).
+const recheckText = it => it.recheck ? `Customer Service pushed ${String(it.recheck.head || "").slice(0, 10)} after the Verifier passed `
+  + `${String(it.recheck.verified || "").slice(0, 10)}; asked the Verifier to re-check ${ago(it.recheck.askedAt) === "now" ? "just now" : ago(it.recheck.askedAt) + " ago"}` : "";
+function chips(it) {
+  const c = [];
+  if (it.active) c.push(`<span class="chip live">working</span>`);
+  if (needsYou(it)) c.push(`<span class="chip warn">needs your answer</span>`);
+  if (it.station === "groom") c.push(`<span class="chip warn">question</span>`);
+  if (it.worker && it.station !== "shipped") c.push(`<span class="chip">${esc(botName(it.worker))}</span>`);
+  if (it.okr && it.okr.kr) c.push(`<span class="chip kr" title="${esc(it.okr.how)}">KR ${esc(it.okr.kr)}</span>`);
+  if (it.size) c.push(`<span class="chip">${esc(it.size)}${it.value ? " · " + esc(it.value) : ""}</span>`);
+  if (it.prNumber) c.push(`<span class="chip">#${it.prNumber}</span>`);
+  if (it.rework) c.push(`<span class="chip ${it.rework > 2 ? "bad" : ""}">rework ${it.rework}</span>`);
+  if (it.recheck) c.push(`<span class="chip warn" title="${esc(recheckText(it))}">re-check after fix</span>`);
+  return c.join("");
+}
+function renderBoard() {
+  const q = $("q").value.trim().toLowerCase(), showIdle = true;
+  const match = it => !q || [it.id, it.title, it.summary, botName(it.worker), it.okr && "kr " + it.okr.kr].join(" ").toLowerCase().includes(q);
+  $("cols").innerHTML = snap.stations.filter(s => !["shipped", "groom", "sourced"].includes(s.id)).map(s => {
+    const all = snap.items.filter(i => i.station === s.id && match(i)), live = all.filter(i => !i.idle);
+    const show = showIdle || expanded["b-" + s.id] ? all : live, idle = all.length - live.length;
+    const op = s.id === "groom" ? "you" : s.bot;
+    return `<section class="col"><div class="col-head">${avatar(op, 30)}<div class="txt"><div class="cell-name">${esc(s.name)}</div>
+      <div class="cell-who">${esc(s.desc)}</div></div><span class="count ${live.length ? "hot" : ""}">${live.length}</span></div>
+      <div class="col-body">${show.map(it => `<div class="item ${it.active ? "active" : ""} ${needsYou(it) ? "waiting" : ""} ${it.idle ? "idle" : ""}" data-id="${esc(it.id)}" tabindex="0" role="button">
+        <div class="item-top"><span class="id">${esc(it.id)}</span><span class="age">${ago(it.touched || it.since)}</span></div>
+        <div class="title">${esc(it.title || it.summary || "(no title)")}</div><div class="chips">${chips(it)}</div></div>`).join("")
+        || (idle ? "" : `<div class="empty">Nothing here</div>`)}
+        ${idle && !showIdle ? `<button class="idle-toggle" data-bstation="${s.id}">${expanded["b-" + s.id] ? "Hide" : "+ " + idle} idle</button>` : ""}</div></section>`;
+  }).join("");
+}
+
+// ---------- shipped ----------
+function renderShipped() {
+  const rows = snap.items.filter(i => i.station === "shipped").sort((a, b) => (b.mergedAt || b.touched || 0) - (a.mergedAt || a.touched || 0));
+  const dock = snap.items.filter(i => i.station === "dock").length;
+  $("shipSub").textContent = `${rows.length} merged · ${dock} more PR${dock === 1 ? "" : "s"} waiting at the Shipping dock`;
+  $("shipBody").innerHTML = rows.map(it => `<tr data-id="${esc(it.id)}">
+      <td>${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener" class="id">${esc(it.id)}</a>` : `<span class="id">${esc(it.id)}</span>`}</td>
+      <td class="t">${esc(it.title || it.summary || "(no title)")}</td>
+      <td>${it.pr ? `<a href="${esc(it.pr)}" target="_blank" rel="noopener">#${it.prNumber}</a>` : "—"}</td>
+      <td><span class="chip ok">merged</span></td>
+      <td>${it.okr && it.okr.kr ? `<span class="chip kr" title="${esc(it.okr.how)}">KR ${esc(it.okr.kr)}</span>` : `<span style="color:var(--ink-3)">—</span>`}</td>
+      <td>${it.rework || 0}</td><td><span class="sub">${ago(it.mergedAt || it.touched)} ago</span></td></tr>`).join("")
+    || `<tr><td colspan="7" class="empty">Nothing merged in the last 7 days.</td></tr>`;
+}
+
+// ---------- station panel: every ticket at one station ----------
+let lastStation = null;
+function openStation(id) { openId = "station:" + id; lastStation = id; renderStation(); $("drawer").classList.add("open"); }
+function renderStation() {
+  const id = openId.slice(8), st = snap.stations.find(s => s.id === id); if (!st) return;
+  const items = snap.items.filter(i => i.station === id).sort((a, b) => (b.active - a.active) || (b.touched || b.since || 0) - (a.touched || a.since || 0));
+  $("drawerBody").innerHTML = `<div class="st-panel-head">${avatar(st.bot, 40, (snap.busyBots || {})[st.bot] ? "working" : "")}<div>
+      <h3 style="margin:0">${esc(st.name)} <span class="sub">${items.length}</span></h3>
+      ${statusLine(st.bot) || `<div class="cell-who"><b>${esc(botName(st.bot))}</b> · ${esc(st.desc)}</div>`}${nextPickup(id)}</div></div>
+    <div class="st-list">${items.length ? items.map(it => `<button class="st-row" data-id="${esc(it.id)}">${pieceHTML(it.station)}
+        <span class="st-row-t"><span class="t">${esc(it.title || it.summary || it.id)}</span>
+        <span class="m">${it.active ? `<span class="livedot-s"></span>` : ""}<span class="cid">${esc(it.id)}</span>${it.okr && it.okr.kr ? ` · KR ${esc(it.okr.kr)}` : ""}${it.prNumber ? ` · #${it.prNumber}` : ""} · ${ago(it.touched || it.since)} ago${it.workingBy ? ` · ${esc(botName(it.workingBy))} on it now` : ""}</span></span></button>`).join("")
+      : `<div class="empty">Nothing at this station right now.</div>`}</div>${id === "pr" && snap.multiTenant && snap.owner === snap.viewer ? GH_HINT : ""}`;
+}
+const GH_HINT = `<div class="gh-hint">PR Bot opens PRs in your name with the GitHub account you signed in to in SnowBots (Settings → Git).
+  If a PR can't be pushed, sign in to GitHub there and the next pass picks it up.</div>`;
+
+// ---------- live status + activity log ----------
+const elapsed = ms => { const s = Math.max(0, Math.round((Date.now() - ms) / 1000)); return s < 60 ? s + "s" : s < 3600 ? Math.floor(s / 60) + "m " + (s % 60) + "s" : Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "m"; };
+function statusLine(bot) { // like SnowBots' own header: Working · 1m 1s · <latest step>
+  const b = (snap.busyBots || {})[bot];
+  if (!b) return "";
+  const since = b.since || (b.step && b.step.at * 1000) || Date.now();
+  const step = b.step && b.step.text ? b.step.text : "Thinking";
+  return `<div class="cell-status" title="${esc(botName(bot))} in ${esc(b.chat || "SnowBots")}: ${esc(step)}"><span class="spin"></span>Working · <span data-since="${since}">${elapsed(since)}</span> · ${esc(step)}</div>`;
+}
+function untilText(t) { const s = t - Date.now() / 1000; if (s < 60) return "any moment"; if (s < 3600) return "in " + Math.ceil(s / 60) + " min";
+  const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60); return "in " + h + "h" + (m ? " " + m + "m" : ""); }
+// ---------- opening hours: the Dispatcher's routine hours (server.py factory_hours); ?night=1 previews closed ----------
+const FORCE_NIGHT = /[?&]night=1\b/.test(location.search);
+const FORCE_DAY = /[?&]night=0\b/.test(location.search); // ?night=0: show the open (daytime) floor outside hours, e.g. for screenshots
+function factoryClosed() {
+  if (FORCE_NIGHT) return true;
+  if (FORCE_DAY) return false;
+  const h = snap && snap.hours; if (!h) return false;
+  const now = Date.now() / 1000; // decide from the timestamps, so a stale snapshot still flips on time
+  return h.open ? !!h.closesAt && now >= h.closesAt : !h.opensAt || now < h.opensAt;
+}
+const hourLabel = (h, m = 0) => new Date(2000, 0, 1, h % 24, m).toLocaleTimeString([], m ? { hour: "numeric", minute: "2-digit" } : { hour: "numeric" });
+function opensAtTs() {
+  const h = (snap && snap.hours) || {};
+  if (h.opensAt) return h.opensAt;
+  if (FORCE_NIGHT) { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(h.firstHour ?? 8, h.firstMinute ?? 0, 0, 0); return d / 1000; }
+  return null;
+}
+function opensText(withDay = true) {
+  const t = opensAtTs(); if (!t) return "the next shift";
+  const at = new Date(t * 1000), now = new Date(), tom = new Date(now); tom.setDate(now.getDate() + 1);
+  const time = at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if (!withDay) return (at.toDateString() === now.toDateString() ? "" : at.toLocaleDateString([], { weekday: "short" }) + " ") + time;
+  return (at.toDateString() === now.toDateString() ? "today" : at.toDateString() === tom.toDateString() ? "tomorrow" : at.toLocaleDateString([], { weekday: "long" })) + " at " + time;
+}
+const MOON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#f3d58a" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>`;
+let wasClosed = null;
+function drawSky() { // stars scattered over the top of the page, plus the moon; drawn once
+  const el = $("nightSky"); if (el.childElementCount) return;
+  let h = `<span class="moon"></span>`, seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 140; i++) { const z = rnd() < .15 ? 2.4 : rnd() < .5 ? 1.6 : 1.1;
+    h += `<span class="star" style="left:${(rnd() * 100).toFixed(2)}%;top:${(rnd() * 100).toFixed(2)}%;width:${z}px;height:${z}px;opacity:${(.35 + rnd() * .6).toFixed(2)};animation-delay:${(rnd() * 3.4).toFixed(2)}s"></span>`; }
+  el.innerHTML = h;
+}
+function skyHeight() { // the sky reaches down to where the buildings stand (the factory's floor line); other views get a default
+  const r = view === "floor" && $("roof") && $("roof").getBoundingClientRect();
+  document.documentElement.style.setProperty("--sky-h", (r && r.height ? Math.round(r.bottom + scrollY + 60) : 380) + "px");
+}
+addEventListener("resize", () => { if (wasClosed) skyHeight(); });
+function renderHours() {
+  const closed = factoryClosed();
+  document.body.classList.toggle("closed", closed);
+  document.documentElement.classList.toggle("closed", closed);
+  if (closed) { drawSky(); requestAnimationFrame(skyHeight); }
+  if (wasClosed !== null && wasClosed !== closed && $("roof")) { $("roof").dataset.w = ""; if (fmEl) fmEl.remove(); } // redraw the roof; the Floor Manager wakes or sleeps
+  wasClosed = closed;
+  if (!closed) return;
+  const h = snap.hours || {}, t = opensAtTs();
+  const weekend = t && (t - Date.now() / 1000) > 20 * 3600;
+  const days = (h.days || [1, 2, 3, 4, 5]).join() === "1,2,3,4,5" ? "Weekdays" : "Open days";
+  const hrs = `${days} ${hourLabel(h.firstHour ?? 8, h.firstMinute ?? 0)}–${hourLabel(h.lastHour ?? 18)}${h.tzAbbr ? " " + h.tzAbbr : ""}`;
+  const busy = Object.keys(snap.busyBots || {}).length;
+  $("hoursPill").innerHTML = `${MOON}Closed · opens ${esc(opensText(false))}`;
+  $("hoursPill").title = "Hours: " + hrs;
+  $("nightSign").innerHTML = `<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#f3d58a" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>
+    <div><div class="t1">The factory is closed ${weekend ? "for the weekend" : "for the night"}. The crew is asleep.</div>
+    <div class="t2">Opens <b>${esc(opensText())}</b>${t ? ` · <span data-until="${t}">${untilText(t)}</span>` : ""} · ${esc(hrs)}${busy ? ` · ${busy} bot${busy > 1 ? "s" : ""} still finishing up` : ""}</div></div>
+    <span class="plate" aria-hidden="true">CLOSED</span>`;
+}
+setInterval(() => { if (snap && factoryClosed() !== wasClosed) render(false); }, 30000);
+
+function nextPickup(station) { // the Dispatcher's routine: when it next pulls from the Ready queue
+  const d = snap.dispatchSchedule; if (station !== "ready" || !d) return "";
+  if (!d.enabled) return `<div class="cell-next">Routine paused · no automatic pickups</div>`;
+  if (!d.next) return "";
+  const at = new Date(d.next * 1000), today = at.toDateString() === new Date().toDateString();
+  const when = (today ? "" : at.toLocaleDateString([], { weekday: "short" }) + " ") + at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const last = d.last ? ` · last ${ago(d.last)} ago` : "";
+  return `<div class="cell-next" title="Dispatch pass runs weekdays every 30 min, 8:00 AM–5:30 PM (${esc(d.schedule || "")}, ${esc(d.timeZone || "")})">` +
+    `Next pickup <b>${esc(when)}</b> · <span data-until="${d.next}">${untilText(d.next)}</span>${last}</div>`;
+}
+setInterval(() => document.querySelectorAll("[data-until]").forEach(el => { el.textContent = untilText(+el.dataset.until); }), 15000);
+setInterval(() => document.querySelectorAll("[data-since]").forEach(el => { el.textContent = elapsed(+el.dataset.since); }), 1000);
+function evHTML(e, noName) {
+  const who = b => b && !noName ? `<b>${esc(botName(b))}</b> ` : "";
+  const ic = e.bot === "you" ? avatar("you", 20) : avatar(e.bot, 20);
+  const text = e.kind === "step" ? `${who(e.bot)}${esc(e.text)}`
+    : e.kind === "said" ? `${who(e.bot)}posted: <span class="said">“${esc(e.text)}”</span>`
+    : e.kind === "start" ? `${who(e.bot)}started working`
+    : `${who(e.bot)}finished`;
+  return `<li class="ev ${e.kind}"><span class="ev-ic">${ic}</span><span class="ev-t">${text}${e.chat ? ` <span class="sub">· ${esc(e.chat)}</span>` : ""}</span><span class="when">${ago(e.at)}</span></li>`;
+}
+// ---------- bot profile: click any bot to see who it is, what it runs, what it holds and what it did lately ----------
+const BOT_PANEL = "bot:", botProfiles = {};
+const BOT_DESKS = { "crew-customer-service": ["Customer service", "fixes PRs that come back: red CI, conflicts, review comments"],
+  "crew-scout": ["Order desk", "finds work for the crew"], "floor-manager": ["Floor", "nudges stuck tickets every 10 min"] };
+function openBot(id) { openId = BOT_PANEL + id; renderBot(); $("drawer").classList.add("open"); $("drawer").scrollTop = 0;
+  fetch("/api/bot?id=" + encodeURIComponent(id)).then(r => r.json()).then(d => { botProfiles[id] = d; if (openId === BOT_PANEL + id) renderBot(); }).catch(() => {}); }
+function renderBot() {
+  const id = openId.slice(BOT_PANEL.length), b = (snap.bots || {})[id] || {}, d = botProfiles[id];
+  const busy = (snap.busyBots || {})[id];
+  const desks = snap.stations.filter(st => st.bot === id).map(st => [st.name, st.desc, st.id]).concat(BOT_DESKS[id] ? [[...BOT_DESKS[id], null]] : []);
+  const held = snap.items.filter(i => i.workingBy === id || botIdOf(i.worker) === id || (i.station !== "groom" && snap.stations.some(st => st.id === i.station && st.bot === id)))
+    .sort((a, c) => (c.active - a.active) || (c.touched || c.since || 0) - (a.touched || a.since || 0));
+  const evs = d ? d.activity : (snap.activity || []).filter(e => e.bot === id).sort((a, c) => c.at - a.at);
+  const when = t => { if (!t) return ""; const at = new Date(t), today = at.toDateString() === new Date().toDateString();
+    return (today ? "" : at.toLocaleDateString([], { weekday: "short" }) + " ") + at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+  $("drawerBody").innerHTML = `<div class="st-panel-head">${avatar(id, 48, busy ? "working" : "")}<div>
+      <h3 style="margin:0">${esc(botName(id))}</h3>
+      <div class="cell-who">${esc(b.title || "")}</div>
+      ${statusLine(id) || `<div class="cell-who">${factoryClosed() ? "Asleep until " + esc(opensText(false)) : "Idle"}</div>`}</div></div>
+    ${desks.length ? `<h4 class="bp-h">Works at</h4><ul class="bp-list">${desks.map(([n, ds, sid]) => `<li>${sid ? `<button class="linkish" data-station-more="${esc(sid)}">${esc(n)}</button>` : n === "Customer service" ? `<button class="linkish" data-open-service>${esc(n)}</button>` : esc(n)} <span class="sub">· ${esc(ds || "")}</span></li>`).join("")}</ul>` : ""}
+    ${d && d.routines.length ? `<h4 class="bp-h">Routines</h4><ul class="bp-list">${d.routines.map(r => `<li><b>${esc(r.title || r.name)}</b> <span class="sub">· <code>${esc(r.schedule || "")}</code>${r.enabled === false ? " · off" : ""}${r.lastRunAt ? ` · last ${esc(ago(r.lastRunAt / 1000))} ago` : ""}${r.nextRunAt && r.enabled !== false ? ` · next ${esc(when(r.nextRunAt))}` : ""}</span></li>`).join("")}</ul>` : ""}
+    <h4 class="bp-h">Tickets it holds <span class="sub">${held.length}</span></h4>
+    <div class="st-list">${held.length ? held.slice(0, 12).map(it => `<button class="st-row" data-id="${esc(it.id)}">${pieceHTML(it.station)}
+        <span class="st-row-t"><span class="t">${esc(it.title || it.summary || it.id)}</span>
+        <span class="m">${it.active ? `<span class="livedot-s"></span>` : ""}<span class="cid">${esc(it.id)}</span> · ${esc(stationName(it.station))}${it.prNumber ? ` · #${it.prNumber}` : ""} · ${ago(it.touched || it.since)} ago</span></span></button>`).join("")
+      : `<div class="empty">None right now.</div>`}</div>
+    <h4 class="bp-h">Recent activity</h4>
+    <ul class="moves bp-moves">${evs.length ? evs.slice(0, 80).map(e => evHTML(e, true)).join("") : `<li class="none"><span class="path">${d ? "Nothing logged yet." : "Loading…"}</span></li>`}</ul>`;
+}
+function renderActivity() {
+  const titleOf = id => { const it = snap.items.find(i => i.id === id); return it && it.title ? it.title : id; };
+  const busyNow = Object.keys(snap.busyBots || {});
+  $("now").innerHTML = busyNow.length ? busyNow.map(b => `<div class="now-row">${avatar(b, 22, "working")}<b>${esc(botName(b))}</b>${statusLine(b).replace('class="cell-status"', 'class="cell-status inline"')}<span class="sub">${esc((snap.busyBots[b] || {}).chat || "")}</span></div>`).join("")
+    : `<div class="now-row quiet">Nobody is working right now.</div>`;
+  const moves = (snap.moves || []).map((m, i) => ({ ...m, kind: "move", i }));
+  const all = moves.concat(snap.activity || []).sort((a, b) => b.at - a.at).slice(0, 250);
+  $("moves").innerHTML = all.length ? all.map(e => {
+    if (e.kind === "move") return `<li class="ev move" data-move="${e.i}" title="${esc(e.id)} · replay on the floor"><span class="ev-ic">${pieceHTML(e.to || e.from)}</span>
+        <span class="ev-t"><span class="mtitle">${esc(titleOf(e.id))}</span><span class="path">${esc(e.from ? stationName(e.from) : "new")}<span class="arrow">→</span>${esc(e.to ? stationName(e.to) : "left the line")} <span class="replay">▶ replay</span></span></span><span class="when">${ago(e.at)}</span></li>`;
+    return evHTML(e);
+  }).join("") : `<li class="none"><span class="path">Nothing yet. Steps, posts and moves show up here as they happen.</span></li>`;
+}
+
+// ---------- shared ----------
+const KPI_HELP = { "bots working": "Crew members SnowBots shows as working right now", "on the line": "Tickets at a station", "at the dock": "PRs ready, waiting on people to review and merge",
+  "merged · 7d": "PRs merged in the last 7 days", "need a decision": "Tickets waiting on your answer to a question with no default" };
+function renderSide() {
+  const c = snap.counts || {}, by = s => snap.items.filter(i => i.station === s).length;
+  if ($("intake")) $("intake").innerHTML = `<span>Jira + Scout candidates</span><b>${c.candidates ?? 0}</b><span>Screened, waiting to groom</span><b>${c.unscreened ?? 0}</b>
+    <span>Scout cards to groom</span><b>${by("sourced")}</b><span>Rejected by Triage</span><b>${c.rejected ?? 0}</b><span>Filed to Jira from Scout/OOS</span><b>${c.filed ?? 0}</b>`;
+  renderActivity();
+  const live = snap.items.filter(i => FLOOR.includes(i.station) && !i.idle);
+  const waiting = waitingItems().length;
+  const nBusy = Object.keys(snap.busyBots || {}).length;
+  const k = [["need a decision", waiting, waiting ? "warn" : ""], ["bots working", nBusy, nBusy ? "live" : ""], ["on the line", live.length],
+["at the dock", by("dock")], ["merged · 7d", by("shipped")]];
+  if ($("kpis")) $("kpis").innerHTML = k.map(([l, v, cl]) => l === "need a decision"
+    ? `<button class="kpi ${cl || ""} kpi-btn" data-open-waiting aria-haspopup="dialog"><b>${v}</b><span>${l}</span><span class="chev">›</span></button>`
+    : `<div class="kpi ${cl || ""}" title="${esc(KPI_HELP[l] || "")}"><b>${v}</b><span>${l}</span></div>`).join("");
+  $("updated").textContent = !snap.at ? "waiting for the first snapshot" :
+    (snap.stale ? "feed paused · last update " : "updated ") + new Date(snap.at * 1000).toLocaleTimeString();
+}
+
+// ---------- Floor Manager: wanders the floor, walks to the ticket it's nudging, click for its panel ----------
+const FM = "floor-manager", FM_PANEL = "bot:floor-manager", FM_FOCUS_SECS = 8 * 60;
+const HARD_HAT = `<svg class="hat" viewBox="0 0 42 22" aria-hidden="true"><path class="crown" d="M7 17c0-8 6-14 14-14s14 6 14 14z"/><path class="ridge" d="M21 3v11M15 5.2l1.6 9M27 5.2l-1.6 9"/><rect class="brim" x="1.5" y="15.5" width="39" height="5" rx="2.5"/></svg>`;
+let fmEl = null, fmLast = 0, fmSpot = null;
+const KIND_LABEL = { nudge: "Nudged", resend: "Resent", wake: "Looking closer at", start: "Started", groom: "Grooming" };
+// It holds an action for FM_HOLD_MS from when the board first sees it, then resets, unless a newer action lands first.
+const FM_HOLD_MS = 5000;
+let fmHeldKey = null, fmHeldSince = 0;
+function fmFocus() {
+  const now = Date.now() / 1000;
+  const e = ((snap.floor || {}).recent || []).find(e => e.id && now - e.at < FM_FOCUS_SECS && snap.items.some(i => i.id === e.id && FLOOR.includes(i.station)));
+  if (!e) return null;
+  const key = `${e.id}|${e.kind}|${e.at}`;
+  if (key !== fmHeldKey) { fmHeldKey = key; fmHeldSince = Date.now(); }
+  return Date.now() - fmHeldSince < FM_HOLD_MS ? e : null;
+}
+function fmStatus() {
+  const f = fmFocus();
+  if (f) return `${KIND_LABEL[f.kind] || "Checking"} ${f.id} at ${stationName(f.station || "")}`;
+  const fl = snap.floor || {};
+  return fl.lastWalk ? `Walking the floor · last check ${ago(fl.lastWalk)} ago` : "Walking the floor";
+}
+function fmPlace(x, y, say) {
+  const prev = fmSpot;
+  fmSpot = { x, y };
+  fmEl.classList.toggle("left", !!prev && x < prev.x - 4);
+  const moving = !prev || Math.abs(prev.x - x) + Math.abs(prev.y - y) > 4;
+  fmEl.classList.toggle("walking", moving);
+  fmEl.style.left = x + "px"; fmEl.style.top = y + "px";
+  clearTimeout(fmEl._stop); if (moving) fmEl._stop = setTimeout(() => fmEl.classList.remove("walking"), 2600);
+  fmEl.querySelector(".say").textContent = say || "";
+  fmEl.classList.toggle("saying", !!say);
+  fmEl.title = "Floor Manager · " + fmStatus();
+}
+// Between walks it stays at its post by the Ready station. When a floor walk runs (snap.floor.lastWalk changes) it
+// tours every station with an "Inspecting <station>" note, then goes back. A recent nudge wins: it stands at that crate.
+let fmTour = [], fmSeenWalk;
+// It stands on the floor tiles in the aisle above a station's card (between the belt and the card), never on the card.
+// The top row has no aisle above it, so it uses the one under that row's belt. Feet on the card's top edge; 58px is .fm's height.
+function fmAisleY(c) {
+  const below = geo.cells.filter(o => o.y > c.y + 1).map(o => o.y);
+  const feet = c.y > 60 ? c.y : below.length ? Math.min(...below) : c.y + c.h;
+  return Math.round(feet - 58);
+}
+function fmHome() { const c = geo.cells[0]; return { x: Math.round(c.x + 10), y: fmAisleY(c) }; }
+function fmTick(force) {
+  const floor = $("floor");
+  if (!snap || view !== "floor" || !floor || !geo) return;
+  if (!fmEl || !fmEl.isConnected) {
+    fmEl = document.createElement("button");
+    fmEl.className = "fm"; fmEl.setAttribute("aria-label", "Floor Manager: open its panel");
+    fmEl.innerHTML = `<span class="say"></span><span class="fm-body">${HARD_HAT}${avatar(FM, 40)}</span>`;
+    floor.appendChild(fmEl); fmSpot = null;
+    const h = fmHome(); fmPlace(h.x, h.y, "");
+  }
+  if (factoryClosed() && !(snap.busyBots || {})[FM]) { const h = fmHome(); fmPlace(h.x, h.y, ""); return; } // off shift: asleep at home
+  const walk = (snap.floor || {}).lastWalk || null;
+  if (fmSeenWalk === undefined) fmSeenWalk = walk; // the first load doesn't replay a walk
+  else if (walk && walk !== fmSeenWalk) { fmSeenWalk = walk; fmTour = geo.cells.map(c => c.id); fmLast = 0; }
+  const f = fmFocus();
+  if (f) { // stand next to the crate it's pushing, with what it did in a bubble
+    const crate = floor.querySelector(`.crate[data-id="${CSS.escape(f.id)}"]`);
+    if (crate) {
+      const fr = floor.getBoundingClientRect(), r = crate.getBoundingClientRect();
+      fmPlace(Math.max(0, r.left - fr.left - 46), r.top - fr.top + r.height - 54, `${KIND_LABEL[f.kind] || "Checking"} ${f.id}`);
+      return;
+    }
+  }
+  const now = Date.now();
+  if (fmTour.length) {
+    if (now - fmLast < 3600) return; // let it reach the last stop and read the note
+    fmLast = now;
+    const c = geo.cells.find(x => x.id === fmTour.shift());
+    if (c) { fmPlace(Math.round(c.x + c.w / 2 - 22), fmAisleY(c), "Inspecting " + stationName(c.id)); return; }
+  }
+  if (fmTour.length === 0 && now - fmLast < 3600) return;
+  const h = fmHome();
+  fmPlace(h.x, h.y, "");
+}
+setInterval(() => fmTick(false), 1200);
+function openFloorManager() { openId = FM_PANEL; renderFloorManager(); $("drawer").classList.add("open"); }
+function renderFloorManager() {
+  const fl = snap.floor || {}, rec = fl.recent || [];
+  const row = e => `<li><span class="k">${esc(e.kind === "nudge" ? "Nudged" : e.kind === "resend" ? "Resent" : e.kind === "wake" ? "Woke up for" : e.kind === "start" ? "Started" : e.kind)}</span>` +
+    `${e.id ? `<button class="linkish" data-id="${esc(e.id)}">${esc(e.id)}</button>` : ""}${e.station ? ` <span class="sub">at ${esc(stationName(e.station))}</span>` : ""}` +
+    ` <span class="sub">· ${esc(ago(e.at) === "now" ? "just now" : ago(e.at) + " ago")}</span><div class="t">${esc(e.text || "")}</div></li>`;
+  $("drawerBody").innerHTML = `<div class="st-panel-head"><span class="fm-body" style="margin-top:8px">${HARD_HAT}${avatar(FM, 40)}</span><div>
+      <h3 style="margin:0">Floor Manager</h3>
+      <div class="cell-who">${esc(fmStatus())}</div>
+      <div class="sub">${fl.routine ? `Next walk ${fl.nextWalk ? new Date(fl.nextWalk * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "soon"}` : "Routine not set up yet: no walks are scheduled"} · every 10 min, weekdays 9–6</div></div></div>
+    <div class="summary" style="margin-top:10px">Every ticket gets its own crew room, so tickets run side by side and nothing it posts waits on PR crew Main. It nudges tickets at Brief, Code, Review, Verify or PR with no update for 5 minutes and nobody on them ("go with your default" when the crew asked a question that has one, otherwise "pick it back up"), moving a ticket out of Main the first time. It resends a message a bot missed when its turn failed, and at Ready it reposts a go nobody picked up and starts tickets that can start. Never touches the Dock or the Order desk.</div>
+    <h4 style="margin-top:14px">What it did</h4>
+    ${rec.length ? `<ul class="fm-log">${rec.map(row).join("")}</ul>` : `<div class="empty">Nothing yet: no stuck work found${fl.lastWalk ? ` (last check ${esc(ago(fl.lastWalk))} ago)` : ""}.</div>`}`;
+}
+
+function renderAppDown() { // SnowBots itself isn't running (server.py snowbots_app): no bot, routine or floor walk runs
+  const a = snap.app, el = $("appDown");
+  if (!a || a.up) { el.hidden = true; return; }
+  const since = a.since ? new Date(a.since * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  el.innerHTML = `<b>SnowBots is down${since ? ` since ${esc(since)}` : ""}${a.since ? ` (${esc(ago(a.since))} ago)` : ""}.</b>
+    <span>No bot, routine or Floor Manager walk runs until it's back, so tickets won't move.</span>
+    <span class="sub2">Open the SnowBots app to restart the crew.</span>`;
+  el.hidden = false;
+}
+function render(fresh) {
+  if (!snap) return;
+  let moved = [];
+  if (fresh && prevStations) { // what moved since the last snapshot; the first load never animates
+    snap.items.forEach(it => { const p = prevStations[it.id]; if (p !== it.station && (FLOOR.includes(p) || FLOOR.includes(it.station))) moved.push({ id: it.id, from: p || null, to: it.station }); });
+    Object.keys(prevStations).forEach(id => { if (!snap.items.some(i => i.id === id) && FLOOR.includes(prevStations[id])) moved.push({ id, from: prevStations[id], to: null }); });
+  }
+  if (fresh) prevStations = Object.fromEntries(snap.items.map(i => [i.id, i.station]));
+  renderHours();
+  renderAppDown();
+  renderSide();
+  if (view === "floor") renderFloor(moved.slice(0, 6));
+  if (view === "board") renderBoard();
+  if (view === "shipped") renderShipped();
+  if (view === "floor") fmTick(true);
+  if (openId === WAITING) renderWaiting(); else if (openId && openId.startsWith("station:")) renderStation(); else if (openId === FM_PANEL) renderFloorManager(); else if (openId === SERVICE) renderServicePanel(); else if (openId === FIELD) renderFieldPanel(); else if (openId === DESKQ) renderDeskQueue(); else if (openId && openId.startsWith(BOT_PANEL)) renderBot(); else if (openId) openDrawer(openId, true);
+}
+
+function openDrawer(id, refresh) {
+  const it = snap.items.find(i => i.id === id);
+  if (!it) { if (refresh) { $("drawer").classList.remove("open"); openId = null; } return; }
+  openId = id;
+  const row = (k, v) => v ? `<dt>${k}</dt><dd>${v}</dd>` : "";
+  const owner = it.station === "groom" ? "crew-triage" : botIdOf(it.worker);
+  const fe = document.activeElement, fk = fe && fe.closest && fe.closest("#drawer") && fe.dataset && fe.dataset.key, dk = fe && fe.closest && fe.closest("#drawer") && fe.dataset && fe.dataset.dropReason, fc = (fk || dk) && fe.selectionStart, fe2 = (fk || dk) && fe.selectionEnd;
+  const prevFyi = refresh && $("drawerBody").querySelector(".fyi-box"), fyiOpen = !!(prevFyi && prevFyi.open);
+  $("drawerBody").innerHTML = `${lastStation && !refresh ? `<button class="linkish back" data-back-station="${esc(lastStation)}">← ${esc(stationName(lastStation))}</button>` : ""}<div class="id">${it.url ? `<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.id)}</a>` : esc(it.id)}</div>
+    <h3>${esc(it.title || "(no title)")}</h3><div class="summary">${esc(it.summary || "")}</div>
+    <div class="dstatus ${it.active ? "on" : needsYou(it) ? "wait" : ""}">${statusText(it, owner)}</div>
+    ${needsYou(it) ? `<div class="drawer-wait-box">
+      <div class="drawer-wait"><span>${asks(it).length + (asks(it).length === 1 ? " question needs" : " questions need") + " your answer"}</span></div>
+      <ol class="dw-qs">${asks(it).map(w => `<li><div class="q">${esc(w.ask)}</div>
+        ${w.default ? `<div class="d"><span>Default</span> ${esc(w.default)}</div>` : ""}</li>`).join("")}</ol></div>` : ""}
+    ${fyis(it).length && it.station !== "shipped" ? `<details class="fyi-box"${fyiOpen ? " open" : ""}><summary>${fyis(it).length} decision${fyis(it).length === 1 ? "" : "s"} the crew made for you · FYI</summary>
+      <ol class="dw-qs">${fyis(it).map(w => `<li><div class="q">${esc(w.ask)}</div><div class="d"><span>Went with</span> ${esc(w.default)}</div></li>`).join("")}</ol>
+      <div class="sub dw-note">Nothing to do unless you want one changed: say so in the message box.</div></details>` : ""}
+    ${LOCAL && CAN_MSG.includes(it.station) ? `<div class="dreply" id="dreply">${replyHTML(it)}</div>` : ""}
+    <dl>${row("Station", esc(stationName(it.station)))}
+      ${row("Owner", owner ? `<span class="who">${avatar(owner, 22)}${esc(botName(owner))}</span>` : "")}
+      ${row("Last change", it.touched || it.since ? ago(it.touched || it.since) + " ago" + (it.active ? " · working now" : it.idle ? " · parked" : "") : "")}
+      ${row("OKR", it.okr && it.okr.kr ? `KR ${esc(it.okr.kr)}: ${esc(it.okr.how)}` : "not tagged")}
+      ${row("Size · value", it.size ? esc(it.size + (it.value ? " · " + it.value : "") + (it.confidence ? " · confidence " + it.confidence : "")) : "")}
+      ${row("PR", it.pr ? `<a href="${esc(it.pr)}" target="_blank" rel="noopener">#${it.prNumber || "PR"}</a>` : "")}
+      ${row("Preview", esc(it.preview && !["n/a", "none"].includes(it.preview) ? it.preview : ""))}
+      ${row("Re-check", esc(recheckText(it)))}
+      ${row("Rework", it.rework ? String(it.rework) : "")}${row("Jira status", esc(it.jira || ""))}
+      ${row("Dispatched", esc(it.dispatchedAt ? new Date(it.dispatchedAt).toLocaleString() : ""))}
+      ${row("Folder", it.phase ? `<code>tmp-${esc(it.id)}/</code>` : `<code>queue/${esc(it.id)}/</code>`)}</dl>
+    ${LOCAL ? `<div class="tfiles" id="tfiles">${filesHTML(it.id)}</div>` : ""}
+    ${LOCAL && canDrop(it) ? `<div class="ddrop" id="ddrop">${dropHTML(it)}</div>` : ""}
+`;
+  if (dk) { const t = $("drawerBody").querySelector(`textarea[data-drop-reason="${CSS.escape(dk)}"]`); if (t) { t.focus(); try { t.setSelectionRange(fc, fe2); } catch {} } }
+  if (fk) { const t = $("drawerBody").querySelector(`textarea[data-key="${CSS.escape(fk)}"]`); if (t) { t.focus(); try { t.setSelectionRange(fc, fe2); } catch {} } }
+  const fcache = fileCache[it.id];
+  if (LOCAL && (!refresh || !fcache || Date.now() - (fcache.at || 0) > 20000) && !(fcache && fcache.loading)) loadFiles(it.id);
+  $("drawer").classList.add("open");
+}
+
+// ---------- take an item out of the queue for good (local mode; ready or grooming, not started) ----------
+const dropping = {}; // id -> {confirm, reason, busy, err}
+const canDrop = it => ["ready", "groom"].includes(it.station) && !it.phase;
+function dropHTML(it) {
+  const d = dropping[it.id] || {};
+  if (!d.confirm) return `<button class="btn danger-outline" data-drop-start="${esc(it.id)}">Remove from queue…</button>`;
+  return `<div class="confirm danger"><label class="sub" for="dr-${esc(it.id)}">Removes ${esc(it.id)} from the queue for good: it's marked rejected so intake, Triage and the Dispatcher skip it. Jira isn't touched. Why? (optional)</label>
+    <textarea id="dr-${esc(it.id)}" data-drop-reason="${esc(it.id)}" rows="2" placeholder="e.g. Covered by the CoCo streaming and thinking launch" ${d.busy ? "disabled" : ""}>${esc(d.reason || "")}</textarea>
+    ${d.err ? `<div class="err">${esc(d.err)}</div>` : ""}
+    <div class="wact"><button class="btn danger" data-drop-go="${esc(it.id)}" ${d.busy ? "disabled" : ""}>${d.busy ? "Removing…" : "Remove"}</button>
+    <button class="btn" data-drop-cancel="${esc(it.id)}" ${d.busy ? "disabled" : ""}>Cancel</button></div></div>`;
+}
+function paintDrop(id) { const el = document.getElementById("ddrop"), it = snap.items.find(i => i.id === id); if (el && it && openId === id) el.innerHTML = dropHTML(it); }
+async function doDrop(id) {
+  const d = dropping[id] = Object.assign(dropping[id] || {}, { busy: true, err: "" }); paintDrop(id);
+  try {
+    const r = await fetch("/api/drop", { method: "POST", headers: { "Content-Type": "application/json", "X-Factory-Token": LOCAL.token },
+      body: JSON.stringify({ id, reason: d.reason || "" }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Couldn't remove it");
+    delete dropping[id];
+    snap.items = snap.items.filter(i => i.id !== id);
+    $("drawer").classList.remove("open"); openId = null; render(false);
+  } catch (e) { d.busy = false; d.err = e.message + ". Nothing changed."; paintDrop(id); }
+}
+
+// ---------- message the crew from the ticket drawer (local mode) ----------
+const CAN_MSG = ["groom", "brief", "code", "review", "verify", "pr", "dock"];
+function replyHTML(it) {
+  const st = snap.stations.find(x => x.id === it.station) || {};
+  const key = it.id + "#msg", owner = it.station === "groom" ? "crew-triage" : it.station === "dock" ? "crew-customer-service" : botIdOf(it.worker) || st.bot || "crew-triage";
+  const done = (snap.sent || {})[key], c = confirming[key];
+  const text = drafts[key] ?? "";
+  const who = owner ? botName(owner) : "the crew";
+  let status = "";
+  if (done && done.state === "queued") status = `<div class="sentnote waitnote">Waiting for the crew to finish its current turn, then posting in <b>${esc(done.chat || "SnowBots")}</b> (queued ${ago(done.at)} ago): “${esc(done.text)}”</div>`;
+  else if (done && done.state === "failed") status = `<div class="err">Not sent: ${esc(done.error || "unknown error")}</div>`;
+  else if (done) status = `<div class="sentnote">✓ Posted ${ago(done.doneAt || done.at)} ago in <b>${esc(done.chat || "SnowBots")}</b>: “${esc(done.text)}”</div>`;
+  const queued = done && done.state === "queued";
+  let act;
+  if (c) act = `<div class="confirm"><div class="sub">Posts as you in <b>${esc(c.title)}</b>${c.ownChat ? " (Customer Service's own chat: it starts a fix run on the PR and pushes to it)" : c.isMain ? " (the crew's Main room)" : ""}${!c.ownChat && c.lastAt ? `, where this ticket was last mentioned ${ago(c.lastAt / 1000)} ago${c.by ? " by " + esc(c.by) : ""}` : ""}:</div>
+      <div class="msgprev">${esc(c.preview.replace("…", text.trim()))}</div>
+      <div class="wact"><button class="btn primary" data-send="${esc(key)}" ${sending[key] ? "disabled" : ""}>${sending[key] ? "Sending…" : "Send"}</button>
+      <button class="btn" data-cancel="${esc(key)}">Edit</button></div></div>`;
+  else act = `<div class="wact"><button class="btn primary" data-prep="${esc(key)}" ${sending[key] || queued || !text.trim() ? "disabled" : ""}>${sending[key] === "finding" ? "Finding the conversation…" : sending[key] ? "Sending…" : "Send to SnowBots"}</button></div>`;
+  return `<label class="dreply-h" for="a-${esc(key)}">Message ${esc(who)}</label>${status}
+    <textarea id="a-${esc(key)}" data-key="${esc(key)}" rows="3" placeholder="${it.station === "dock" ? "What should change in the PR? e.g. Rename the button to “Open file”." : (it.waiting || []).length ? "e.g. For question 1, use a persistent side panel instead." : "Tell " + esc(who) + " what to do next."}" ${c || queued ? "disabled" : ""}>${esc(text)}</textarea>
+    ${sendErr[key] ? `<div class="err">${esc(sendErr[key])}</div>` : ""}${act}`;
+}
+function statusText(it, owner) { // who has the ticket and whether anyone is on it right now
+  const who = it.workingBy || owner, name = who ? botName(who) : "The crew";
+  if (it.station === "dock") return `PR is ready: waiting on people to review and merge${it.review === "APPROVED" ? " (approved)" : ""}.${it.pr ? ` <a href="${esc(it.pr)}" target="_blank" rel="noopener">Open PR #${esc(it.prNumber || "")} ↗</a>` : ""}`;
+  if (it.station === "shipped") return "Merged.";
+  if (it.active) return `<span class="livedot-s"></span> ${esc(name)} is working on it now.`;
+  if ((snap.busyBots || {})[owner]) return `${esc(name)} is busy with another ticket; this one is next in its queue.`;
+  return `With ${esc(name)} · last change ${esc(ago(it.touched || it.since))} ago. No action needed from you.`;
+}
+function paintReply(id) {
+  const el = document.getElementById("dreply"), it = snap.items.find(i => i.id === id);
+  if (!el || openId !== id || !it) return;
+  const f = document.activeElement, foc = f && f.dataset && f.dataset.key, caret = foc && f.selectionStart;
+  el.innerHTML = replyHTML(it);
+  if (foc) { const t = el.querySelector(`textarea[data-key="${CSS.escape(foc)}"]`); if (t) { t.focus(); try { t.setSelectionRange(caret, caret); } catch {} } }
+}
+function repaintSend(id) { if (openId === WAITING) renderWaiting(); else paintReply(id); }
+
+// ---------- a ticket's files (local mode: read through the server, which only lists the ticket's own folders) ----------
+const fileCache = {}, fileView = {}; // id -> {files|error}; id -> {name, text|url|error}
+const fmtSize = n => n < 1024 ? n + " B" : n < 1 << 20 ? Math.round(n / 1024) + " KB" : (n / 1048576).toFixed(1) + " MB";
+function filesHTML(id) {
+  const c = fileCache[id], v = fileView[id];
+  if (!c || (!c.files && !c.error)) return `<h4>Files</h4><div class="sub">Loading…</div>`;
+  if (c.error) return `<h4>Files</h4><div class="err">${esc(c.error)}</div>`;
+  if (!c.files.length) return `<h4>Files</h4><div class="sub">No files yet.</div>`;
+  const f = v && c.files.find(x => x.name === v.name);
+  return `<h4>Files</h4><div class="tfile-list">${c.files.map(x => `<button class="tfile" data-tfile="${esc(x.name)}" aria-pressed="${v && v.name === x.name}" title="${esc(x.folder)}/ · changed ${ago(x.mtime)} ago">${esc(x.name)}<span class="sz">${fmtSize(x.size)}</span></button>`).join("")}</div>
+    ${v ? `<div class="tview"><div class="tview-head"><span>${esc(f ? f.folder + "/" + f.name.split("/").pop() : v.name)}</span><span>${f ? "changed " + ago(f.mtime) + " ago" : ""}</span></div>
+      ${v.error ? `<pre class="err">${esc(v.error)}</pre>` : v.url ? `<img src="${v.url}" alt="${esc(v.name)}">` : v.text != null ? `<pre>${esc(v.text)}</pre>` : `<pre class="sub">Loading…</pre>`}</div>` : ""}`;
+}
+function paintFiles(id) { const el = document.getElementById("tfiles"); if (el && openId === id) el.innerHTML = filesHTML(id); }
+async function loadFiles(id) {
+  fileCache[id] = Object.assign(fileCache[id] || {}, { loading: true });
+  try {
+    const r = await fetch("/api/files?id=" + encodeURIComponent(id), { headers: { "X-Factory-Token": LOCAL.token } });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || "Couldn't list files");
+    fileCache[id] = { files: j.files, at: Date.now() };
+    const v = fileView[id]; if (v && !j.files.some(f => f.name === v.name)) delete fileView[id];
+  } catch (e) { fileCache[id] = { error: e.message, at: Date.now() }; }
+  paintFiles(id);
+}
+async function openFile(id, name) {
+  const cur = fileView[id];
+  if (cur && cur.name === name) { if (cur.url) URL.revokeObjectURL(cur.url); delete fileView[id]; paintFiles(id); return; } // click again to close
+  if (cur && cur.url) URL.revokeObjectURL(cur.url);
+  fileView[id] = { name }; paintFiles(id);
+  try {
+    const r = await fetch(`/api/file?id=${encodeURIComponent(id)}&name=${encodeURIComponent(name)}`, { headers: { "X-Factory-Token": LOCAL.token } });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Couldn't open the file");
+    const type = r.headers.get("Content-Type") || "";
+    if (type.startsWith("image/")) fileView[id] = { name, url: URL.createObjectURL(await r.blob()) };
+    else { let t = await r.text(); if (type.includes("json")) { try { t = JSON.stringify(JSON.parse(t), null, 2); } catch {} } fileView[id] = { name, text: t || "(empty file)" }; }
+  } catch (e) { fileView[id] = { name, error: e.message }; }
+  if (fileView[id] && fileView[id].name === name) paintFiles(id);
+}
+
+// ---------- waiting on you ----------
+const WAITING = "__waiting";
+function waitingItems() {
+  return snap.items.filter(i => !i.idle && needsYou(i))
+    .sort((a, b) => (a.station === "groom") - (b.station === "groom") || (b.touched || b.since || 0) - (a.touched || a.since || 0));
+}
+const answerOf = w => { const d = String(w.default || "").trim();
+  return /^push$/i.test(d) ? "Yes, push it and open the PR." : /^ready$/i.test(d) ? "Yes, mark it ready for review." : /^(yes|y)$/i.test(d) ? "Yes." : d; };
+function openWaiting() { openId = WAITING; renderWaiting(); $("drawer").classList.add("open"); }
+// Local mode (the server on your Mac): answer from here. A deployed copy is read-only: no boxes, no send endpoint.
+let LOCAL = null; // {token} when this page may send
+const drafts = {}, confirming = {}, sending = {}, sendErr = {};
+fetch("/api/mode").then(r => r.json()).then(m => { if (m.mode === "local" && m.token) { LOCAL = m; document.body.classList.add("local"); if (openId === WAITING) renderWaiting(); if (snap) renderSetup(); } }).catch(() => {});
+
+function renderWaiting() {
+  const items = waitingItems(), sentMap = (snap && snap.sent) || {};
+  const focused = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
+  const caret = focused && document.activeElement.selectionStart;
+  $("drawerBody").innerHTML = `<h3 style="margin-top:2px">Needs a decision <span class="sub">${items.length}</span></h3>
+    <p class="summary" style="margin:0 0 14px">${LOCAL
+      ? "Answer here and it's posted in SnowBots as you, in the conversation where the crew is working the ticket. You'll see where before it sends."
+      : "These tickets are paused until a person answers the crew in SnowBots."}</p>
+    ${items.length ? items.map(it => {
+      const owner = it.station === "groom" ? "crew-triage" : botIdOf(it.worker);
+      return `<div class="wcard" id="w-${esc(it.id)}"><div class="wtop">${avatar(owner, 26)}<div class="txt">
+          <div>${it.url ? `<a class="id" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.id)}</a>` : `<span class="id">${esc(it.id)}</span>`}
+            <span class="sub">· ${esc(it.station === "groom" ? "Order desk" : stationName(it.station))} · ${it.waiting.length ? "asked by " + esc(botName(owner)) : "with " + esc(botName(owner))}</span></div>
+          <div class="wtitle">${esc(it.title || it.summary || "")}</div></div></div>
+        ${it.waiting.map((w, n) => {
+          const key = it.id + "#" + n, c = confirming[key];
+          const done = sentMap[key] || null;
+          const answer = drafts[key] ?? answerOf(w);
+          let act = "";
+          if (LOCAL && done && done.state === "queued") act = `<div class="sentnote waitnote">Waiting for the crew to finish its current turn, then posting in <b>${esc(done.chat || "SnowBots")}</b> (queued ${ago(done.at)} ago): “${esc(done.text)}”</div>`;
+          else if (LOCAL && done && done.state === "failed") act = `<div class="err">Not sent: ${esc(done.error || "unknown error")}</div><div class="wact"><button class="btn primary" data-prep="${esc(key)}">Try again</button></div>`;
+          else if (LOCAL && done) act = `<div class="sentnote">✓ Posted ${ago(done.doneAt || done.at)} ago in <b>${esc(done.chat || "SnowBots")}</b>${done.waitedSeconds ? ` after waiting ${Math.round(done.waitedSeconds / 60) || "<1"} min for the crew` : ""}: “${esc(done.text)}”</div>`;
+          else if (LOCAL && c) act = `<div class="confirm"><div class="sub">Posts as you in <b>${esc(c.title)}</b>${c.ownChat ? " (Customer Service's own chat: it starts a fix run on the PR and pushes to it)" : c.isMain ? " (the crew's Main room)" : ""}${!c.ownChat && c.lastAt ? `, where this ticket was last mentioned ${ago(c.lastAt / 1000)} ago${c.by ? " by " + esc(c.by) : ""}` : ""}:</div>
+              <div class="msgprev">${esc(c.preview.replace("…", answer.trim()))}</div>
+              <div class="wact"><button class="btn primary" data-send="${esc(key)}" ${sending[key] ? "disabled" : ""}>${sending[key] ? "Sending…" : "Send"}</button>
+              <button class="btn" data-cancel="${esc(key)}">Cancel</button></div></div>`;
+          else if (LOCAL) act = `<div class="wact"><button class="btn primary" data-prep="${esc(key)}" ${sending[key] ? "disabled" : ""}>${sending[key] === "finding" ? "Finding the conversation…" : sending[key] ? "Sending…" : "Send to SnowBots"}</button></div>`;
+          return `<div class="wq"><div class="ask">${esc(w.ask)}</div>
+            ${LOCAL && (!done || done.state === "failed") ? `<label class="sub" for="a-${esc(key)}">Your answer</label><textarea id="a-${esc(key)}" data-key="${esc(key)}" rows="2" ${c ? "disabled" : ""}>${esc(answer)}</textarea>`
+              : w.default && !done ? `<div class="sub">Proposed answer: ${esc(w.default)}</div>` : ""}
+            ${sendErr[key] ? `<div class="err">${esc(sendErr[key])}</div>` : ""}${act}</div>`;
+        }).join("")}
+        <div class="sub" style="margin-top:8px">Waiting ${ago(it.touched || it.since)}</div></div>`;
+    }).join("") : `<div class="empty">Nothing needs a decision right now.</div>`}`;
+  if (focused) { const t = $("drawerBody").querySelector(`textarea[data-key="${CSS.escape(focused)}"]`); if (t) { t.focus(); try { t.setSelectionRange(caret, caret); } catch {} } }
+}
+const splitKey = k => { const i = k.lastIndexOf("#"); return [k.slice(0, i), +k.slice(i + 1)]; };
+async function prepSend(key) {
+  const [id] = splitKey(key);
+  sendErr[key] = ""; sending[key] = "finding"; repaintSend(id);
+  let target;
+  try {
+    const r = await fetch("/api/target?id=" + encodeURIComponent(id), { headers: { "X-Factory-Token": LOCAL.token } });
+    const t = await r.json();
+    if (!r.ok || !t.chatUri) throw new Error(t.error || "Couldn't find the conversation where the crew is working this ticket.");
+    target = t;
+  } catch (e) { sendErr[key] = e.message; delete sending[key]; repaintSend(id); return; }
+  await doSend(key, target); // one click: find the room, then post right away (the "Posted in …" note says where it went)
+}
+async function doSend(key, target) {
+  const [id, n] = splitKey(key), c = target || confirming[key];
+  const it = snap.items.find(i => i.id === id); if (!it || !c) { delete sending[key]; repaintSend(id); return; }
+  const isMsg = key.endsWith("#msg");
+  const text = (drafts[key] ?? (isMsg ? "" : answerOf(it.waiting[n]))).trim();
+  if (!text) { delete sending[key]; repaintSend(id); return; }
+  sending[key] = true; repaintSend(id);
+  try {
+    const r = await fetch("/api/send", { method: "POST", headers: { "Content-Type": "application/json", "X-Factory-Token": LOCAL.token },
+      body: JSON.stringify({ id, n: isMsg ? "msg" : n, text, chatUri: c.chatUri }) });
+    const res = await r.json();
+    if (!r.ok) throw new Error(res.error || "Send failed");
+    snap.sent = Object.assign({}, snap.sent, { [key]: res });
+    delete confirming[key]; if (isMsg) delete drafts[key];
+  } catch (e) { sendErr[key] = e.message + ". Nothing was sent."; }
+  delete sending[key]; repaintSend(id);
+}
+document.addEventListener("input", e => { const k = e.target.dataset && e.target.dataset.svcKey; if (!k) return;
+  svcAns[k] = Object.assign(svcAns[k] || {}, { text: e.target.value }); const b = document.querySelector(`[data-svc-send="${CSS.escape(k)}"]`); if (b) b.disabled = !e.target.value.trim(); });
+document.addEventListener("input", e => { const dr = e.target.dataset && e.target.dataset.dropReason; if (dr && dropping[dr]) dropping[dr].reason = e.target.value; });
+document.addEventListener("input", e => { if (e.target.dataset && e.target.dataset.key) { drafts[e.target.dataset.key] = e.target.value;
+  if (e.target.dataset.key.endsWith("#msg")) { const b = document.querySelector(`#dreply [data-prep]`); if (b) b.disabled = !e.target.value.trim(); } } });
+
+// ---------- routing & events ----------
+// ---------- whose floor (multi-tenant server only) ----------
+// ?u=<user> opens someone else's floor read-only; without it the server picks yours (or the featured one).
+const FLOOR_U = (new URLSearchParams(location.search).get("u") || "").toUpperCase();
+// ?viewas=<user>: the publisher previews the app as that user sees it (the server ignores it for anyone else).
+const VIEWAS = (new URLSearchParams(location.search).get("viewas") || "").toUpperCase();
+const urlQuery = o => { const p = new URLSearchParams(Object.entries(o).filter(([, v]) => v)); return p.toString() ? "?" + p : ""; };
+const UQ = urlQuery({ u: FLOOR_U, viewas: VIEWAS });
+function floorLink(name) { return "/" + urlQuery({ u: name, viewas: VIEWAS }) + "#/floor"; }
+function renderTenant() {
+  const mt = snap && snap.multiTenant;
+  $("navAll").hidden = !mt;
+  $("ownerChip").hidden = !mt;
+  const b = $("tenantBanner");
+  if (!mt) { b.hidden = true; renderSetup(); return; }
+  const own = snap.owner === snap.viewer;
+  $("ownerChip").textContent = own ? "Your factory" : snap.owner + "'s factory";
+  let msg = "";
+  if (!own && FLOOR_U) msg = `You're viewing ${esc(snap.owner)}'s factory, read-only. ` +
+    (snap.viewerHasFloor ? `<a href="/#/floor">Back to your factory</a>` : `<a href="#/all">See all factories</a>`);
+  else if (!own) msg = `You're viewing ${esc(snap.owner)}'s factory. Your own floor appears here once your crew starts publishing.`;
+  const mine = (snap.setup || {}).packVersion;
+  if (own && snap.hasFloor && mine && snap.latestPack && verCmp(mine, snap.latestPack) < 0)
+    msg = `A newer crew pack is out: v${esc(snap.latestPack)} (you run v${esc(mine)}). To update, run <code>cd ~/factory &amp;&amp; git pull &amp;&amp; ./setup update</code>`;
+  if (VIEWAS && snap.viewer === VIEWAS && snap.publisher && VIEWAS !== snap.publisher)
+    msg = `<b>Preview:</b> this is what ${esc(VIEWAS)} sees. <a href="/#/floor">Stop previewing</a><br>` + msg;
+  b.innerHTML = msg;
+  b.hidden = !msg || (view === "all" && !VIEWAS);
+  renderSetup();
+}
+const verCmp = (a, b) => { const p = v => String(v).split(".").map(n => parseInt(n, 10) || 0);
+  const x = p(a), y = p(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+const PACK_REPO = "https://github.com/sfc-gh-makukreja/southern-harvest-factory";
+const SETUP_CMD = `git clone ${PACK_REPO} ~/factory\ncd ~/factory && ./setup`;
+const LIVE_STATIONS = ["brief", "code", "review", "verify", "pr", "dock", "shipped"];
+let setupShow = null; // null: open until the checklist is done; true/false: the viewer opened or hid it
+function setupSteps() {
+  const s = snap.setup || {}, items = snap.items || [], src = s.sources || [];
+  const connected = snap.hasFloor && !snap.stale;
+  const started = items.some(i => LIVE_STATIONS.includes(i.station)) || (snap.moves || []).some(m => LIVE_STATIONS.includes(m.to));
+  const pr = items.some(i => i.prNumber || ["dock", "shipped"].includes(i.station));
+  const d = snap.dispatchSchedule, nextAt = d && d.enabled && d.next
+    ? new Date(d.next * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
+  const kinds = {}; src.forEach(x => { kinds[x.type] = (kinds[x.type] || 0) + 1; });
+  const step = (state, what, how) => ({ state, what, how });
+  return [
+    step("done", `Signed in to Snowflake as ${esc(snap.viewer)}`),
+    s.packVersion
+      ? step(snap.latestPack && verCmp(s.packVersion, snap.latestPack) < 0 ? "warn" : "done", `Crew pack v${esc(s.packVersion)} installed`,
+          snap.latestPack && verCmp(s.packVersion, snap.latestPack) < 0 ? `v${esc(snap.latestPack)} is out: <code>cd ~/factory &amp;&amp; git pull &amp;&amp; ./setup update</code>` : "")
+      : step("todo", snap.hasFloor ? "Crew pack installed" : "Install the crew pack", snap.hasFloor
+          ? "Your floor doesn't report a pack version yet. Run <code>cd ~/factory &amp;&amp; git pull &amp;&amp; ./setup floor</code>"
+          : "Run the setup command. It installs the crew in your SnowBots and starts your publisher."),
+    connected ? step("done", `Crew connected · last update <span data-since="${(snap.receivedAt || snap.at) * 1000}">${elapsed((snap.receivedAt || snap.at) * 1000)}</span> ago`)
+      : snap.hasFloor ? step("warn", `Crew paused · last update ${esc(ago(snap.receivedAt || snap.at))} ago`,
+          "Your Mac stopped sending updates. Check that it's awake and SnowBots is open, then run <code>~/factory/setup floor --status</code>. After a restart, run <code>sf auth login</code> again: the publisher signs in with it.")
+      : step("todo", "Crew connected", "Your floor goes live a few seconds after setup starts your publisher."),
+    src.length ? step("done", `${src.length} source${src.length > 1 ? "s" : ""} on · ${Object.entries(kinds).map(([k, n]) => `${n} ${k === "jira" ? "Jira" : k === "scout" ? "Scout" : esc(k)}`).join(", ")}`,
+        esc(src.map(x => x.name).join(", ")) + (s.sourcesFrom === "team defaults" ? " (the CoWork team's queries: add your own boards as <code>[[source]]</code> in <code>~/factory/factory.toml</code>)" : ""))
+      : step("todo", "Work sources on", snap.hasFloor ? "Add a Jira board as <code>[[source]]</code> in <code>~/factory/factory.toml</code>" : "Setup starts you on the CoWork team's Jira queries; you can add your own boards."),
+    started ? step("done", "First ticket started")
+      : step("todo", "First ticket started", nextAt ? `The Dispatcher's next pass is at ${esc(nextAt)}.` : "The Dispatcher picks work every 30 minutes during working hours."),
+    pr ? step("done", "First PR opened")
+      : step("todo", "First PR opened", "PR Bot opens it in your name, with the GitHub account you signed in to in SnowBots (Settings → Git)."),
+  ];
+}
+function renderSetup() {
+  // The header button opens the dialog: setup steps on your own shared floor, "Customize crew" on a local floor.
+  const btn = $("setupBtn"), dlg = $("setupDialog");
+  const own = snap && snap.multiTenant && snap.owner === snap.viewer && snap.viewer;
+  const local = snap && LOCAL;
+  if (local) {
+    btn.hidden = false; btn.className = "hdr-setup"; btn.textContent = "Customize crew";
+    if (setupShow) { setupDialogHTML(null, true); if (!dlg.open) dlg.showModal(); } else if (dlg.open) dlg.close("render");
+    return;
+  }
+  if (!own) { btn.hidden = true; if (dlg.open) dlg.close("route"); return; }
+  // Set up = nothing left to do. A paused feed or an older pack is a warning, not unfinished setup, so it never reopens the dialog.
+  const steps = setupSteps(), done = !steps.some(x => x.state === "todo"), warn = steps.find(x => x.state === "warn");
+  const show = setupShow ?? (!done && view === "floor" && pref("setupHidden") !== "1");
+  btn.hidden = false;
+  btn.className = "hdr-setup" + (done ? (warn ? " warn" : "") : " todo");
+  btn.textContent = done ? (warn ? `! ${warn.what.replace(/<[^>]+>/g, "").split(" · ")[0]}` : "Customize crew")
+    : `Set up · ${steps.filter(x => x.state === "done").length} of ${steps.length}`;
+  btn.title = warn ? warn.what.replace(/<[^>]+>/g, "") : "";
+  if (!show) { if (dlg.open) dlg.close("render"); return; }
+  setupDialogHTML(steps, done);
+  if (!dlg.open) dlg.showModal();
+}
+function setupDialogHTML(steps, done) {
+  const body = $("setupBody"), el = { set innerHTML(h) { if (body.dataset.html !== h) { body.innerHTML = h; body.dataset.html = h; } } };
+  const list = steps && `<ul class="checklist">${steps.map(x => `<li class="${x.state}"><span class="tick" aria-hidden="true">${x.state === "done" ? "✓" : x.state === "warn" ? "!" : ""}</span>
+    <span><span class="what">${x.what}</span>${x.how ? `<span class="how">${x.how}</span>` : ""}</span></li>`).join("")}</ul>`;
+  const example = snap.featured && snap.featured !== snap.viewer ? ` <a href="${floorLink(snap.featured)}">See ${esc(snap.featured)}'s floor</a> for a live one.` : "";
+  const hide = `<button class="linkbtn x" data-setup="hide" aria-label="Close">Close</button>`;
+  if (done) {
+    el.innerHTML = `<div><h3 id="setupTitle">Customize your crew</h3>
+      <p class="lede">Your crew runs from <code>~/factory</code> on your Mac. Change it there, then run <code>./setup update</code>.</p>
+      <ul class="prereq">
+        <li><b>Replace a role:</b> write <code>overrides/&lt;role&gt;.md</code> (start from <code>bots/&lt;role&gt;.md</code>).${(snap.setup || {}).overrides && snap.setup.overrides.length ? ` Replaced now: ${esc(snap.setup.overrides.join(", "))}.` : ""}</li>
+        <li><b>Work sources:</b> add, change or turn off <code>[[source]]</code> entries in <code>factory.toml</code>.</li>
+        <li><b>Update the pack:</b> <code>git pull &amp;&amp; ./setup update</code>. This page tells you when a newer one is out.</li>
+      </ul></div>${hide}${steps ? `<div>${list}</div>` : ""}`;
+    return;
+  }
+  const intro = snap.hasFloor
+    ? `<p class="lede">Your crew is publishing. The rest of the list ticks itself off as it picks up work.${example}</p>`
+    : `<p class="lede">This is your floor, staffed with the default crew. It isn't running yet: the crew runs in SnowBots on your Mac,
+        works in your cloud workspaces and opens PRs in your name. This list ticks itself off as your crew reports in.${example}</p>
+      <p class="lede" style="margin-bottom:4px"><b>You need</b></p>
+      <ul class="prereq">
+        <li>SnowBots on your Mac, open and signed in</li>
+        <li>GitHub signed in inside SnowBots (Settings → Git), and <code>gh auth login</code> in a terminal</li>
+        <li><code>sf</code> with <code>sf auth login</code> done, and SSH to your cloud workspaces</li>
+      </ul>
+      <p class="lede" style="margin-bottom:4px"><b>Then run this in Terminal</b></p>
+      <div class="cmd">${esc(SETUP_CMD)}<button data-setup="copy">Copy</button></div>
+      <p class="fine">Setup checks your Mac first and stops with a fix list if something's missing. You can also ask your coding agent to
+        "set up the crew from ${esc(PACK_REPO.replace("https://", ""))}". If GitHub says the repo doesn't exist, ask ${esc(snap.publisher || "the site's owner")} for read access.</p>`;
+  el.innerHTML = `<div><h3 id="setupTitle">Set up your factory</h3>${intro}</div>${hide}<div>${list}</div>`;
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-setup]"); if (!b) return;
+  if (b.dataset.setup === "copy") {
+    try { await navigator.clipboard.writeText(SETUP_CMD); b.textContent = "Copied"; } catch { b.textContent = "Select and copy"; }
+    setTimeout(() => { b.textContent = "Copy"; }, 2000); return;
+  }
+  setupShow = b.dataset.setup === "open";
+  setPref("setupHidden", setupShow ? "" : "1");
+  renderSetup();
+});
+// Escape or a click on the backdrop closes it like the Close button (the setup bar on the floor opens it again).
+$("setupDialog").addEventListener("cancel", () => { setupShow = false; setPref("setupHidden", "1"); });
+$("setupDialog").addEventListener("click", e => { if (e.target === e.currentTarget) { setupShow = false; setPref("setupHidden", "1"); e.currentTarget.close(); } });
+async function renderAll() {
+  const ul = $("factories");
+  try {
+    const d = await (await fetch("/api/factories" + urlQuery({ viewas: VIEWAS }))).json();
+    if (!d.factories.length) { ul.innerHTML = `<li class="sub">No factories have published yet.</li>`; return; }
+    ul.innerHTML = d.factories.map(f => `<li><a href="${floorLink(f.name)}">
+      <span><span class="fname">${esc(f.name)}</span>${f.name === d.viewer ? `<span class="you">you</span>` : ""}</span>
+      <span class="fstat">${f.stale || !f.at ? "paused" : "live"}${f.at ? " · updated " + new Date(f.at * 1000).toLocaleString() : ""}</span>
+      <span class="fstat">${f.onLine} on the line · ${f.atDock} at the dock · ${f.shipped} merged this week</span></a></li>`).join("");
+  } catch (e) { ul.innerHTML = `<li class="sub">Couldn't load the list of factories. Reload to try again.</li>`; }
+}
+
+function route() {
+  view = (location.hash.match(/^#\/(floor|board|shipped|activity|all)/) || [, "floor"])[1];
+  if (view === "all") renderAll();
+  if (snap) renderTenant();
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + view));
+  document.querySelectorAll("nav a").forEach(a => { if (a.dataset.view === view) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  geo = null;
+  render(false);
+}
+window.addEventListener("hashchange", route);
+document.addEventListener("click", e => {
+  const ow = e.target.closest("[data-open-waiting]");
+  if (ow) { openWaiting(); const card = ow.dataset.wfocus && document.getElementById("w-" + ow.dataset.wfocus); if (card) card.scrollIntoView({ block: "start" }); return; }
+  const tf = e.target.closest("[data-tfile]"); if (tf) { openFile(openId, tf.dataset.tfile); return; }
+  const pr = e.target.closest("[data-prep]"); if (pr) { prepSend(pr.dataset.prep); return; }
+  const sd = e.target.closest("[data-send]"); if (sd) { doSend(sd.dataset.send); return; }
+  const ds = e.target.closest("[data-drop-start]"); if (ds) { dropping[ds.dataset.dropStart] = { confirm: true }; paintDrop(ds.dataset.dropStart); const t = document.querySelector("#ddrop textarea"); if (t) t.focus(); return; }
+  const dg = e.target.closest("[data-drop-go]"); if (dg) { doDrop(dg.dataset.dropGo); return; }
+  const dc = e.target.closest("[data-drop-cancel]"); if (dc) { delete dropping[dc.dataset.dropCancel]; paintDrop(dc.dataset.dropCancel); return; }
+  const so = e.target.closest("[data-svc-open]"); if (so) { const k = so.dataset.svcOpen; svcAns[k] = Object.assign(svcAns[k] || {}, { open: true, err: "" }); renderServicePanel(); const t = $("drawerBody").querySelector(`textarea[data-svc-key="${CSS.escape(k)}"]`); if (t) t.focus(); return; }
+  const sc = e.target.closest("[data-svc-cancel]"); if (sc) { svcAns[sc.dataset.svcCancel].open = false; renderServicePanel(); return; }
+  const ss = e.target.closest("[data-svc-send]"); if (ss) { svcAnswer(ss.dataset.svcSend, false); return; }
+  const sx = e.target.closest("[data-svc-dismiss]"); if (sx) { svcAnswer(sx.dataset.svcDismiss, true); return; }
+  const cn = e.target.closest("[data-cancel]"); if (cn) { delete confirming[cn.dataset.cancel]; repaintSend(splitKey(cn.dataset.cancel)[0]); return; }
+  if (e.target.closest("#drawer textarea")) return;
+  if (e.target.closest(".fm")) { openFloorManager(); return; }
+  const av = e.target.closest(".av[data-bot]");
+  if (av && av.dataset.bot !== "you" && openId !== BOT_PANEL + av.dataset.bot) { e.preventDefault(); openBot(av.dataset.bot); return; }
+  if (e.target.closest("[data-open-service]")) { openService(); return; }
+  if (e.target.closest("[data-open-field]")) { openField(); return; }
+  if (e.target.closest("[data-open-deskq]")) { openDeskQueue(); return; }
+  const sm = e.target.closest("[data-station-more]"); if (sm) { openStation(sm.dataset.stationMore); return; }
+  const back = e.target.closest("[data-back-station]"); if (back) { openStation(back.dataset.backStation); return; }
+  const p = e.target.closest(".parked"); if (p) { expanded[p.dataset.station] = !expanded[p.dataset.station]; renderFloor(); return; }
+  const t = e.target.closest(".idle-toggle"); if (t) { expanded["b-" + t.dataset.bstation] = !expanded["b-" + t.dataset.bstation]; renderBoard(); return; }
+  const mv = e.target.closest("[data-move]");
+  if (mv) {
+    const m = snap.moves[+mv.dataset.move];
+    if (view !== "floor") { location.hash = "#/floor"; setTimeout(() => fly(m.id, m.from, m.to, false), 80); }
+    else { $("floor").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => fly(m.id, m.from, m.to, false), 250); }
+    return;
+  }
+  if (!e.target.closest("#drawer")) lastStation = null;
+  const flag = e.target.closest(".crate .flag");
+  if (flag) { openDrawer(flag.closest(".crate").dataset.id); return; }
+  const el = e.target.closest("[data-id]");
+  if (el && !e.target.closest("a") && !e.target.closest("#drawer .wcard")) openDrawer(el.dataset.id);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { $("drawer").classList.remove("open"); openId = null; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-open-service]") && e.target.getAttribute("role") === "button") { e.preventDefault(); openService(); return; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.closest && e.target.closest("[data-open-field]") && e.target.getAttribute("role") === "button") { e.preventDefault(); openField(); return; }
+  if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.id && e.target.getAttribute("role") === "button") { e.preventDefault(); openDrawer(e.target.dataset.id); }
+});
+// Resizable side panel: drag its left edge (or arrow keys on the grip); the width is remembered per viewer.
+(function () {
+  const d = $("drawer"), g = $("drawerGrip"), clamp = w => Math.max(360, Math.min(Math.round(w), innerWidth - 80));
+  const setW = w => { d.style.setProperty("--drawer-w", clamp(w) + "px"); };
+  const saved = +pref("drawerW"); if (saved) setW(saved);
+  g.addEventListener("pointerdown", e => {
+    e.preventDefault(); g.setPointerCapture(e.pointerId); d.classList.add("resizing");
+    const move = ev => setW(innerWidth - ev.clientX);
+    const up = () => { d.classList.remove("resizing"); g.removeEventListener("pointermove", move); setPref("drawerW", String(d.getBoundingClientRect().width)); };
+    g.addEventListener("pointermove", move); g.addEventListener("pointerup", up, { once: true });
+  });
+  g.addEventListener("keydown", e => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault(); setW(d.getBoundingClientRect().width + (e.key === "ArrowLeft" ? 24 : -24)); setPref("drawerW", String(d.getBoundingClientRect().width));
+  });
+  g.addEventListener("dblclick", () => { d.style.removeProperty("--drawer-w"); setPref("drawerW", ""); });
+})();
+$("close").onclick = () => { $("drawer").classList.remove("open"); openId = null; };
+$("q").oninput = () => renderBoard();
+
+new ResizeObserver(() => { if (snap && view === "floor" && geo && Math.abs(geo.W - $("floor").clientWidth) > 2) { geo = null; renderFloor(); } }).observe($("floor"));
+setInterval(() => { if (snap) renderSide(); }, 30000);
+
+let backoff = 15000;
+function connect() {
+  const es = new EventSource("/events" + UQ);
+  es.onopen = () => { backoff = 15000; $("livedot").classList.add("on"); $("stale").style.display = "none"; };
+  es.onmessage = e => { snap = JSON.parse(e.data); render(true); renderTenant(); };
+  es.onerror = () => {
+    $("livedot").classList.remove("on"); $("stale").style.display = "block";
+    // An error response (a 429 from the Snowflake ingress, a 503 during a deploy) closes the stream for good:
+    // try again later, backing off to 2 minutes, instead of leaving the page stale until a reload.
+    if (es.readyState === EventSource.CLOSED) { setTimeout(connect, backoff); backoff = Math.min(backoff * 2, 120000); }
+  };
+}
+route();
+fetch("/api/state" + UQ).then(r => r.json()).then(s => { snap = s; render(true); renderTenant(); }).finally(connect);
+</script>
+</body>
+</html>

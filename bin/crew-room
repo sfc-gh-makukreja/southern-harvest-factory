@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""crew-room: one PR crew conversation per ticket, so tickets run in parallel instead of queueing in Main.
+
+  crew-room get <KEY>                 -> JSON {key, chatUri, title} or {} (the ticket's room, if it has one)
+  crew-room open <KEY> [title]        -> open the ticket's room if it has none (a new pr-crew conversation); print it
+  crew-room post <KEY> <file> [--wait] [--fresh|--keep-context]
+                                      post the file's text in the ticket's room, opening one first if needed.
+                                      The message goes into SnowBots' own chat queue for the room (durable in
+                                      sessions.db, shown as "Queued" in the window), which starts it the moment the
+                                      room's current turn ends, however long that is. Detached by default: a
+                                      background watcher records the outcome. --wait watches up to 8 min, then returns
+                                      {status: queued} with the message still safely queued. Every post's outcome goes
+                                      to tmp-<KEY>/room-posts.jsonl (queued, then delivered / failed / timed_out, with
+                                      the turnId). While SnowBots is unreachable it retries every minute for 6 h; a
+                                      refusal (e.g. unknown chat) fails at once.
+                                      A ticket whose state.json phase is done or abandoned is being reopened: the
+                                      room's bots start fresh sessions first, once per reopening (6 h window), and
+                                      the post is prefixed with the thread tag. --keep-context skips it; --fresh
+                                      forces it for any phase.
+  crew-room status <KEY>              -> JSON: the room, whether a turn is running (turnId), SnowBots' queue for it,
+                                      and the ticket's pending and failed posts (pending ones rechecked live)
+  crew-room cancel <KEY>              -> stop the room's running turn (AHP cancelTurn, like the window's Stop button);
+                                      the next queued post then starts
+  crew-room reset <KEY>               -> start the room's bots on fresh sessions now (the transcript is unchanged)
+  crew-room list                      -> every recorded room
+  crew-room archive-stale [--days N] [--dry-run]
+                                      archive every PR crew side chat (ticket rooms included) idle N days (default 3)
+                                      with no turn running; Main is never archived. Prints JSON {archived, failed, mb}.
+                                      The Floor Manager's walk runs it (bin/floor-check). A later post to an archived
+                                      ticket opens a new room, which gets the same thread-tag header as a reset.
+
+SnowBots runs turns in different crew conversations at the same time; only turns inside one conversation wait for
+each other (316 cross-room overlaps, 0 same-room, in the crew's history to 2026-11-17). The record is
+queue/rooms.json, written only here; the board, the Dispatcher's `go` and the Floor Manager all read it. A ticket
+the crew already works in Main has no record until something opens its room (the first post moves it).
+
+Why reopened rooms start fresh: each member resumes its own session in a room, and the harness's 1M window never
+compacts, so a room reopened after done keeps growing. Rebuilding four Sentinel PRs' Before/After tables
+(2026-11-23) went to rooms whose Verifier sessions were already at 300-540K tokens. The reset drops the members'
+sessions and sets the room's context boundary at its newest message (POST /chats/reset-brain-session), so the next
+turn sees only what is posted after it. That's why the post that follows restates the ticket's thread tag:
+the bots' "one thread per ticket" check looks for it in the history they can see.
+
+Why idle rooms are archived: on every (re)connect the SnowBots window loads the transcript of every unarchived chat
+at once, and the App Server drops a client with more than 64 MB queued. On 2026-11-26 PR crew had 194 open rooms
+(90 MB), so the window looped on "Reconnecting… code=1006" while the bots kept running. Archiving keeps the
+transcript; it only takes the chat out of the lists the window loads. There is no unarchive, so a ticket whose room
+was archived gets a new room on its next post.
+"""
+import json, os, shutil, subprocess, sys, time
+
+HOME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOMS = os.path.join(HOME, "queue", "rooms.json")
+BRIDGE = os.path.join(HOME, "factory", "snowbots-bridge.mjs")
+
+
+def load():
+    try:
+        return json.load(open(ROOMS))
+    except Exception:
+        return {}
+
+
+def save(o):
+    tmp = ROOMS + ".tmp"
+    json.dump(o, open(tmp, "w"), indent=1, ensure_ascii=False)
+    os.replace(tmp, ROOMS)
+
+
+def node():
+    return shutil.which("node") or next((p for p in ("/opt/homebrew/bin/node", "/usr/local/bin/node",
+                                                    os.path.expanduser("~/.nix-profile/bin/node")) if os.path.exists(p)), "node")
+
+
+def title_for(key):
+    try:
+        items = json.load(open(os.path.join(HOME, "queue", "queue.json")))["items"]
+        t = (items.get(key) or {}).get("title") or ""
+    except Exception:
+        t = ""
+    if not t:
+        try:
+            t = json.load(open(os.path.join(HOME, "queue", key, "card.json"))).get("summary") or ""
+        except Exception:
+            t = ""
+    return f"{key} {t}".strip()[:110]
+
+
+def get(key):
+    r = load().get(key)
+    return dict(r, key=key) if r else {}
+
+
+def chat_archived(chat_uri):
+    """True when the room's chat was archived (by archive-stale or in the app). Can't tell: False."""
+    import sqlite3
+    try:
+        con = sqlite3.connect(f"file:{GROUP_DB}?mode=ro", uri=True)
+        row = con.execute("select min(archived) from sessions where chat_uri=?", (chat_uri,)).fetchone()
+        return bool(row and row[0])
+    except Exception:
+        return False
+
+
+def forget_archived(key):
+    """Drop an archived room from the record so the next post opens a new one (with the thread-tag header)."""
+    rooms = load()
+    r = rooms.get(key) or {}
+    rooms[key] = {"archivedChat": r.get("chatUri"), "archivedAt": time.time(), "title": r.get("title")}
+    save(rooms)
+
+
+def open_room(key, title=None):
+    r = get(key)
+    if r.get("chatUri") and chat_archived(r["chatUri"]):
+        forget_archived(key)
+        r = get(key)
+    if r.get("chatUri"):
+        return r
+    reopened = bool(r.get("archivedChat"))
+    out = subprocess.run([node(), BRIDGE, "room", title or title_for(key)], capture_output=True, text=True, timeout=90)
+    try:
+        res = json.loads(out.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        sys.exit(f"couldn't open a room for {key}: {(out.stderr or out.stdout)[-300:]}")
+    if not res.get("chatUri"):
+        sys.exit(f"couldn't open a room for {key}: {res.get('error') or res}")
+    rooms = load()
+    rooms[key] = {"chatUri": res["chatUri"], "session": res.get("session"), "title": res.get("title"), "at": time.time()}
+    if reopened:
+        rooms[key]["tagPending"] = True  # the new room has none of the old history: restate the thread tag
+    save(rooms)
+    return dict(rooms[key], key=key, opened=True)
+
+
+FINISHED = ("done", "abandoned")
+IDLE = ("completed", "error", "cancelled", "abandoned", "failed", "done")
+GROUP_DB = os.path.expanduser("~/.snowflake/bots/groups/pr-crew/sessions.db")
+
+
+def state(key):
+    try:
+        return json.load(open(os.path.join(HOME, f"tmp-{key}", "state.json")))
+    except Exception:
+        return {}
+
+
+def room_busy(r):
+    """True while a turn in the room hasn't finished (a reset then would pull the session from under it)."""
+    import sqlite3
+    try:
+        con = sqlite3.connect(f"file:{GROUP_DB}?mode=ro", uri=True)
+        q = "select count(*) from turns where session_uri=? and status not in (%s)" % ",".join("?" * len(IDLE))
+        return con.execute(q, (r.get("session"), *IDLE)).fetchone()[0] > 0
+    except Exception:
+        return True  # can't tell: don't reset
+
+
+REOPEN_WINDOW = 6 * 3600  # one automatic reset per reopening: later posts in it keep the conversation they started
+
+
+def reset(key, auto=False):
+    r = get(key)
+    if not r.get("chatUri"):
+        return {"reset": False, "why": "no room"}
+    if auto and time.time() - (r.get("resetAt") or 0) < REOPEN_WINDOW:
+        mins = int((time.time() - r["resetAt"]) / 60)
+        return {"reset": False, "why": f"reset {mins} min ago; keeping this reopening's conversation", "kept": True}
+    if room_busy(r):
+        return {"reset": False, "why": "a turn is still running in the room"}
+    body = os.path.join(HOME, "queue", f".reset-{key}.json")
+    json.dump({"chatUri": r["chatUri"]}, open(body, "w"))
+    try:
+        out = subprocess.run(["snowbots", "host", "api", "POST", "/chats/reset-brain-session", "--data", "@" + body],
+                             capture_output=True, text=True, timeout=60)
+        res = json.loads(out.stdout[out.stdout.index("{"):])
+    except Exception as e:
+        res = {"reset": False, "why": f"reset call failed: {e}"}
+    finally:
+        try:
+            os.remove(body)
+        except OSError:
+            pass
+    if "why" not in res:
+        rooms = load()
+        rooms[key] = dict(rooms.get(key, {}), resetAt=time.time(), tagPending=True)
+        save(rooms)
+    return res
+
+
+def post(key, path, wait=False, fresh=False, keep=False):
+    r = open_room(key)
+    st = state(key)
+    if not r.get("opened") and not keep and (fresh or st.get("phase") in FINISHED):
+        res = reset(key, auto=not fresh)
+        r = dict(r, reset=res)
+    if get(key).get("tagPending"):
+        # The bots now see only what follows, so restate the thread tag and the record before the message.
+        tag = st.get("thread")
+        head = (f"Working {key} here as {tag}. " if tag else f"Working {key} here. ") + \
+            f"(Fresh context: `tmp-{key}/state.json` and `plans/pr<N>/` are the record; read them first.)\n\n"
+        os.makedirs(os.path.join(HOME, f"tmp-{key}"), exist_ok=True)
+        joined = os.path.join(HOME, f"tmp-{key}", f"room-post-{int(time.time())}.md")
+        open(joined, "w").write(head + open(path).read())
+        path = joined
+        rooms = load()
+        rooms[key] = dict(rooms.get(key, {}), tagPending=False)
+        save(rooms)
+    pid = f"crew-room-{key}-{int(time.time() * 1000)}"
+    q = bridge("queue", r["chatUri"], path, pid, timeout=90)
+    if q.get("ok"):
+        log_post(key, file=path, id=pid, status="queued", via="queue", chatUri=r["chatUri"], turnId=q.get("turnId"))
+        if wait:  # a new or idle room starts the turn at once; a busy one keeps it queued in SnowBots (never lost)
+            res = settle(key, pid, r["chatUri"], WAIT_SECONDS)
+            return dict(ok=res["status"] != "failed", queued=res["status"] == "queued", id=pid, status=res["status"],
+                        turnId=res.get("turnId"), **({"error": res["error"]} if res.get("error") else {}), room=r)
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "_watch", key, pid, r["chatUri"]],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return {"ok": True, "queued": True, "id": pid, "via": "queue", "room": r}
+    err = q.get("error") or "SnowBots didn't keep the queued message"
+    kind = queue_error(err)
+    if kind == "refused":  # e.g. Unknown chat: waiting won't help, so say so now
+        log_post(key, file=path, id=pid, status="failed", via="queue", chatUri=r["chatUri"], error=err)
+        return {"ok": False, "id": pid, "error": err, "room": r}
+    # SnowBots unreachable (restarting) or too old for a chat queue: keep trying in the background.
+    log_post(key, file=path, id=pid, status="queued", via=kind, chatUri=r["chatUri"], why=err)
+    if wait:
+        return dict(deliver(key, pid, r["chatUri"], path, WAIT_SECONDS), room=r)
+    subprocess.Popen([sys.executable, os.path.abspath(__file__), "_send", key, pid, r["chatUri"], path],
+                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return {"ok": True, "queued": True, "id": pid, "via": kind, "room": r}
+
+
+# ---- post outcomes: tmp-<KEY>/room-posts.jsonl, one line per state change (queued, then delivered/failed/timed_out)
+
+WAIT_SECONDS = 8 * 60      # post --wait: how long to watch for the turn to start (callers time out at 10 min)
+WATCH_HOURS = 24           # a detached post's watcher records the outcome for this long; the message itself stays
+                           # in SnowBots' queue until the room is idle, however long that takes
+SEND_HOURS = 6             # fallback without the server queue: how long the bridge waits for a busy room
+
+
+def bridge(*args, timeout=90):
+    try:
+        out = subprocess.run([node(), BRIDGE, *args], capture_output=True, text=True, timeout=timeout)
+        return json.loads(out.stdout.strip().splitlines()[-1])
+    except subprocess.TimeoutExpired:
+        return {"error": f"bridge {args[0]} timed out"}
+    except (ValueError, IndexError):
+        return {"error": f"bridge {args[0]}: " + ((out.stderr or out.stdout)[-300:] or "no output")}
+
+
+def posts_file(key):
+    return os.path.join(HOME, f"tmp-{key}", "room-posts.jsonl")
+
+
+def log_post(key, **rec):
+    os.makedirs(os.path.join(HOME, f"tmp-{key}"), exist_ok=True)
+    rec = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "ts": time.time(), **{k: v for k, v in rec.items() if v is not None}}
+    with open(posts_file(key), "a") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def posts(key):
+    """Latest record per post id, oldest first; `queuedAt` is when the post was made."""
+    latest = {}
+    try:
+        for line in open(posts_file(key)):
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                continue
+            prev = latest.get(rec.get("id"))
+            latest[rec.get("id")] = dict(prev or {}, **rec, queuedAt=(prev or rec).get("at"))
+    except OSError:
+        pass
+    return list(latest.values())
+
+
+def check(chat, pid):
+    """One look at a queued post in SnowBots' queue -> {status: queued|delivered|failed, turnId, error} or None."""
+    q = bridge("queued", chat, pid, timeout=60)
+    if "error" in q and "found" not in q:
+        return None  # SnowBots unreachable: can't tell yet
+    if not q.get("found"):
+        return {"status": "failed", "error": "SnowBots no longer has the queued message (pruned or never kept)"}
+    st = q.get("status")
+    if st == "sent":
+        return {"status": "delivered", "turnId": q.get("turnId"), "turn": (q.get("turn") or {}).get("status")}
+    if st == "removed":
+        return {"status": "failed", "error": "SnowBots dropped it from the queue (removed in the window, or the turn "
+                                             "couldn't start)"}
+    if st in ("queued", "dispatching"):
+        return {"status": "queued"}
+    return {"status": "failed", "error": f"queue status {st}"}
+
+
+def settle(key, pid, chat, seconds, every=15):
+    """Watch a queued post until it's delivered or failed (recorded) or `seconds` pass (still queued)."""
+    end = time.time() + seconds
+    while True:
+        res = check(chat, pid)
+        if res and res["status"] != "queued":
+            log_post(key, id=pid, chatUri=chat, **res)
+            return res
+        if time.time() >= end:
+            return res or {"status": "queued"}
+        time.sleep(every)
+
+
+def watch(key, pid, chat):
+    res = settle(key, pid, chat, WATCH_HOURS * 3600, every=30)
+    if res["status"] == "queued":
+        log_post(key, id=pid, chatUri=chat, status="queued", note=f"still queued after {WATCH_HOURS} h; "
+                 "SnowBots sends it when the room goes idle (crew-room status rechecks)")
+
+
+def queue_error(err):
+    """unreachable: SnowBots is down or restarting (retry). send: no chat queue in this SnowBots (-32601), so the
+    bridge waits for the room itself. refused: anything else the server said no to (fail now)."""
+    if "-32601" in err or "Method not found" in err:
+        return "send"
+    if any(w in err for w in ("ECONNREFUSED", "ECONNRESET", "socket", "WebSocket", "closed", "timed out", "Timeout",
+                              "no output", "not found: install")):
+        return "unreachable"
+    return "refused"
+
+
+def deliver(key, pid, chat, path, seconds):
+    """Fallback delivery: retry the server queue while SnowBots is unreachable, up to `seconds`; use the bridge's own
+    wait (SEND_HOURS) if this SnowBots has no queue."""
+    end = time.time() + seconds
+    while True:
+        q = bridge("queue", chat, path, pid, timeout=90)
+        if q.get("ok"):
+            log_post(key, id=pid, chatUri=chat, status="queued", via="queue", note="queued after a retry")
+            res = settle(key, pid, chat, max(60, end - time.time()), every=30)
+            return dict(res, id=pid)
+        err = q.get("error") or "SnowBots didn't keep the queued message"
+        kind = queue_error(err)
+        if kind == "send":
+            return send_now(key, pid, chat, path)
+        if kind == "refused":
+            log_post(key, id=pid, chatUri=chat, status="failed", error=err)
+            return {"status": "failed", "error": err, "id": pid}
+        if time.time() >= end:
+            log_post(key, id=pid, chatUri=chat, status="timed_out", error=f"SnowBots unreachable for "
+                     f"{round(seconds / 60)} min: {err}")
+            return {"status": "timed_out", "error": err, "id": pid}
+        time.sleep(60)
+
+
+def send_now(key, pid, chat, path):
+    out = bridge("send", chat, path, timeout=SEND_HOURS * 3600 + 300)
+    if out.get("ok"):
+        log_post(key, id=pid, chatUri=chat, status="delivered", turnId=out.get("turnId"), waitedSeconds=out.get("waitedSeconds"))
+    else:
+        err = out.get("error") or "unknown"
+        log_post(key, id=pid, chatUri=chat, status="timed_out" if "stayed busy" in err else "failed", error=err)
+    return dict(out, id=pid)
+
+
+def status(key):
+    """The room, its running turn, and every post that's pending or failed (pending ones rechecked live)."""
+    r = get(key)
+    chat = r.get("chatUri")
+    room = bridge("status", chat, timeout=60) if chat else {}
+    pending, failed, delivered = [], [], 0
+    for p in posts(key):
+        if p.get("status") == "queued" and p.get("via") == "queue":
+            res = check(p["chatUri"], p["id"])
+            if res and res["status"] != "queued":
+                log_post(key, id=p["id"], chatUri=p["chatUri"], **res)
+                p = dict(p, **res)
+        brief = {k: p.get(k) for k in ("id", "queuedAt", "file", "via", "status", "turnId", "error") if p.get(k)}
+        if p.get("status") == "queued":
+            pending.append(brief)
+        elif p.get("status") in ("failed", "timed_out"):
+            failed.append(brief)
+        else:
+            delivered += 1
+    return {"key": key, "room": chat, "busy": room.get("busy"), "turnId": room.get("turnId"),
+            "serverQueue": room.get("queued"), "pending": pending, "failed": failed, "delivered": delivered,
+            **({"roomError": room["error"]} if room.get("error") else {})}
+
+
+def cancel(key):
+    r = get(key)
+    if not r.get("chatUri"):
+        return {"cancelled": False, "why": "no room"}
+    return bridge("cancel", r["chatUri"], timeout=90)
+
+
+STALE_DAYS = 3
+
+
+def archive_stale(days=STALE_DAYS, dry=False):
+    """Archive PR crew side chats idle `days`+ days with no turn running (see the docstring for why)."""
+    import sqlite3
+    cutoff = int((time.time() - days * 86400) * 1000)
+    try:
+        con = sqlite3.connect(f"file:{GROUP_DB}?mode=ro", uri=True)
+        rows = con.execute(
+            "select s.uri, s.chat_uri, s.title, "
+            " (select coalesce(sum(length(m.text) + coalesce(length(m.meta), 0)), 0) from messages m where m.session_uri = s.uri) "
+            "from sessions s where s.archived = 0 and s.is_main = 0 and s.last_at < ? "
+            " and coalesce(s.session_kind, 'interactive') = 'interactive' "
+            " and s.uri not like 'ahp-session:/channel/%' and s.uri not like 'ahp-session:/peer/%' "
+            "order by s.last_at", (cutoff,)).fetchall()
+    except sqlite3.Error as e:
+        return {"archived": [], "failed": [], "mb": 0, "error": f"can't read {GROUP_DB}: {e}"}
+    key_of = {r.get("chatUri"): k for k, r in load().items() if r.get("chatUri")}
+    done, failed, size = [], [], 0
+    for uri, chat, title, nbytes in rows:
+        if room_busy({"session": uri}):
+            continue
+        label = key_of.get(chat) or title[:60]
+        if dry:
+            done.append(label); size += nbytes
+            continue
+        body = os.path.join(HOME, "queue", ".archive-room.json")
+        json.dump({"uri": uri}, open(body, "w"))
+        try:
+            out = subprocess.run(["snowbots", "host", "api", "POST", "/sessions/archive", "--data", "@" + body],
+                                 capture_output=True, text=True, timeout=60)
+            ok = json.loads(out.stdout[out.stdout.index("{"):]).get("ok") is True
+        except Exception:
+            ok = False
+        if ok:
+            done.append(label); size += nbytes
+            if chat in key_of:
+                forget_archived(key_of[chat])
+        else:
+            failed.append(label)
+    try:
+        os.remove(os.path.join(HOME, "queue", ".archive-room.json"))
+    except OSError:
+        pass
+    return {"archived": done, "failed": failed, "mb": round(size / 1048576, 1), "dryRun": dry}
+
+
+def main():
+    a = sys.argv[1:]
+    if not a or a[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd = a[0]
+    if cmd == "get" and len(a) == 2:
+        print(json.dumps(get(a[1])))
+    elif cmd == "open" and len(a) >= 2:
+        print(json.dumps(open_room(a[1], " ".join(a[2:]) or None)))
+    elif cmd == "post" and len(a) >= 3:
+        res = post(a[1], a[2], "--wait" in a, "--fresh" in a, "--keep-context" in a)
+        print(json.dumps(res))
+        if not res.get("ok"):
+            sys.exit(1)  # refused or failed (it's in room-posts.jsonl too); still queued is ok
+    elif cmd == "status" and len(a) == 2:
+        print(json.dumps(status(a[1]), indent=1))
+    elif cmd == "cancel" and len(a) == 2:
+        print(json.dumps(cancel(a[1])))
+    elif cmd == "_watch" and len(a) == 4:
+        watch(a[1], a[2], a[3])
+    elif cmd == "_send" and len(a) == 5:
+        deliver(a[1], a[2], a[3], a[4], SEND_HOURS * 3600)
+    elif cmd == "reset" and len(a) == 2:
+        print(json.dumps(reset(a[1])))
+    elif cmd == "list":
+        print(json.dumps(load(), indent=1))
+    elif cmd == "archive-stale":
+        days = float(a[a.index("--days") + 1]) if "--days" in a else STALE_DAYS
+        print(json.dumps(archive_stale(days, "--dry-run" in a)))
+    else:
+        sys.exit(__doc__)
+
+
+if __name__ == "__main__":
+    main()

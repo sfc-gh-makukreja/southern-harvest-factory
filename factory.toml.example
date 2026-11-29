@@ -1,0 +1,45 @@
+# Your factory's settings. `./setup` writes factory.toml from this file and asks for the values marked REQUIRED.
+# Everything else is the Southern Harvest demo's default. factory.toml is yours: it stays out of git.
+
+[me]
+name = ""                  # REQUIRED. Your name as Jira shows it, e.g. "Mansi Kukreja"
+github = ""                # REQUIRED. Your GitHub login, e.g. "sfc-gh-makukreja"
+branch_prefix = ""         # REQUIRED. Branches the crew pushes start with this, e.g. "sfc-gh-makukreja/"
+
+[paths]
+root = ""                  # the folder bot instructions point at; blank = this pack's folder
+snowbots_cwd = "~/SnowBots"                                   # where SnowBots starts each bot's shell
+repo_local = "~/projects/southern-harvest-platform"           # local checkout of the work repo (CONFIRM this path on the machine the bots run on)
+
+[snowbots]
+base_url = "http://127.0.0.1:8787"   # the SnowBots App Server ./setup talks to (SNOWBOTS_URL env overrides)
+
+[schedule]
+time_zone = "Australia/Sydney"
+hours = "9-17"
+days = "1-5"
+
+[jira]
+cloud_id = "6020aaef-9082-4a4e-a21a-d47b98ba3ddc"
+site = "snowflakecomputing.atlassian.net"
+project = "SLS"
+label = "southern-harvest"          # only tickets with this label are the crew's to touch
+epic = "SLS-16"                     # Southern Harvest: first 90 days
+stories = { platform = "SLS-19", migration = "SLS-20", sap = "SLS-18", agent = "SLS-17" }
+
+[repo]
+github = "sfc-gh-makukreja/southern-harvest-platform"
+
+[snowflake]
+# One account, three databases, one role per environment. The role names below are PLACEHOLDERS: confirm them
+# against the account before the first run (nothing in this pack has verified they exist).
+connection = "DEMO-OAuth"
+db_dev = "SOUTHERN_HARVEST_DEV"
+db_test = "SOUTHERN_HARVEST_TEST"
+db_prod = "SOUTHERN_HARVEST_PROD"
+role_dev = "SOUTHERN_HARVEST_DEV_ROLE"
+role_test = "SOUTHERN_HARVEST_TEST_ROLE"
+role_prod = "SOUTHERN_HARVEST_PROD_ROLE"      # read-only use by the Field Engineer; no other bot may use it
+
+[factory]
+local_port = 8790          # your local floor, at http://localhost:8790 (kept from the original pack; untested here)

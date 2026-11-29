@@ -1,0 +1,6 @@
+{
+  "name": "southern-harvest-factory",
+  "version": "0.1.0",
+  "description": "Shared skills for the Southern Harvest activation crew: the crew's state file, repo and environment layout (dev/test/prod), the four act playbooks, PR descriptions, and Scout's consumption method.",
+  "author": { "name": "Southern Harvest software factory" }
+}
