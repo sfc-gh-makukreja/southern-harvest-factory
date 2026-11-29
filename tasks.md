@@ -45,3 +45,11 @@ Copy of the CoWork software factory pack, adapted for the Activation SE demo. No
 - Verified on the live service (VERSION$2): all endpoints return 200 through the ingress with the PAT; `/api/state` has 10 stations, 12 bots, 0 items.
 - NOT verified: the page rendered in a browser, and real events moving tickets between stations (the table is empty). The offline test with fake rows passed.
 - Station mapping: `TO_BOT` decides the station (crew-triage=Brief, crew-coder=Code, reviewer=Review, crew-verifier=Verify, crew-pr-bot=PR, dispatcher=Ready, crew-scout=Sourced); STATUS blocked=Needs your answer, awaiting-merge=Shipping dock, done=Shipped.
+
+### Crew wired to the floor (2026-11-29)
+
+- `factory.toml.example` / local `factory.toml`: `[paths]` now point at the SPCS container (`root=/workspace/southern-harvest-factory`, `repo_local=/workspace/southern-harvest-platform`, `snowbots_cwd=/workspace`); new `[floor]` (events_table, url). Renderer has `{{FLOOR_EVENTS}}`, `{{FLOOR_URL}}`.
+- `bots/crew.md` "Shell and tools" has a "log every hand-off" INSERT rule (reaches every bot on shared rules or base). Customer Service and Field Engineer, which skip shared rules, got their own section. Floor Manager has no rule on purpose (it only nudges).
+- `./setup update --yes --no-floor` run against the SPCS SnowBots (PAT). Checked via GET /bots: 11 of 12 bots carry the rule, none has a Mac path. Plugin pinned at 24a83ea.
+- NOT verified: the container has /workspace clones of both repos, git/gh auth there, or that a bot's INSERT actually lands (grants show INSERT/SELECT on EVENTS for SNOWBOTS_U_MKUKREJA; my rollback test failed on the tool's statement-count check and inserted nothing).
+- Open: new instructions reach NEW chats only; chats already open keep the old text.
