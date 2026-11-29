@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Southern Harvest · Factory floor</title>
+<style>
+:root{
+  --bg:#0f1318; --panel:#161c23; --line:#26303b; --ink:#e8edf2; --dim:#8a97a6;
+  --amber:#ffb020; --green:#37c78b; --red:#ff6b5e; --cold:#6fb7ff;
+  --head:"Avenir Next Condensed","Helvetica Neue Condensed","Arial Narrow","Roboto Condensed",sans-serif;
+  --body:"Avenir Next","Helvetica Neue",Helvetica,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--body)}
+body{min-height:100vh;display:grid;grid-template-rows:auto auto 1fr}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between;padding:20px 28px 4px}
+h1{font:700 28px/1 var(--head);letter-spacing:.04em;text-transform:uppercase;margin:0}
+h1 span{color:var(--amber)}
+#fresh{color:var(--dim);font-variant-numeric:tabular-nums}
+#lede{padding:4px 28px 16px;font:500 22px/1.25 var(--head);color:var(--ink);max-width:70ch}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;padding:0 28px 28px}
+@media(max-width:980px){main{grid-template-columns:1fr}}
+.lane{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:12px}
+.lane-top{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}
+.act{font:700 12px/1 var(--head);letter-spacing:.14em;text-transform:uppercase;color:var(--dim)}
+.title{font:700 20px/1.1 var(--head);letter-spacing:.02em}
+.key{font-variant-numeric:tabular-nums;color:var(--cold);text-decoration:none;border-bottom:1px dotted var(--cold)}
+.key:focus-visible,.key:hover{color:var(--ink);outline:2px solid var(--amber);outline-offset:3px}
+.state{margin-left:auto;font:700 12px/1 var(--head);letter-spacing:.12em;text-transform:uppercase;padding:5px 8px;border-radius:3px;border:1px solid var(--line);color:var(--dim)}
+.state.active{color:var(--bg);background:var(--amber);border-color:var(--amber)}
+.state.done{color:var(--bg);background:var(--green);border-color:var(--green)}
+.state.blocked{color:var(--bg);background:var(--red);border-color:var(--red)}
+.line{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:0;margin:6px 0 10px}
+.line::before{content:"";position:absolute;left:7%;right:7%;top:13px;height:2px;background:var(--line)}
+.stn{position:relative;text-align:center;font:600 12px/1.2 var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--dim);padding-top:34px}
+.stn i{position:absolute;left:50%;top:6px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--bg);border:2px solid var(--line);transition:all .5s}
+.stn.past i{background:var(--green);border-color:var(--green)}
+.stn.here{color:var(--amber)}
+.stn.here i{background:var(--amber);border-color:var(--amber);box-shadow:0 0 0 6px rgba(255,176,32,.18);transform:scale(1.25)}
+.stn.here.blocked{color:var(--red)}
+.stn.here.blocked i{background:var(--red);border-color:var(--red);box-shadow:0 0 0 6px rgba(255,107,94,.18)}
+.envs{display:flex;gap:6px;align-items:center}
+.envs b{font:700 11px/1 var(--head);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-right:6px}
+.env{font:700 12px/1 var(--head);letter-spacing:.1em;padding:5px 12px;border:1px solid var(--line);border-radius:3px;color:var(--dim)}
+.env.on{background:var(--green);border-color:var(--green);color:var(--bg)}
+.env.cur{background:var(--amber);border-color:var(--amber);color:var(--bg)}
+.msg{margin-top:10px;color:var(--dim)}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;align-self:start;max-height:80vh;overflow:auto}
+aside h2{font:700 13px/1 var(--head);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin:0 0 10px}
+.ev{padding:9px 0;border-top:1px solid var(--line)}
+.ev:first-of-type{border-top:0}
+.ev time{display:block;color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums}
+.ev .who{font-weight:600}
+.empty{color:var(--dim);padding:24px 4px}
+#err{display:none;margin:0 28px 12px;padding:10px 14px;border:1px solid var(--red);color:var(--red);border-radius:4px}
+.lane.fresh .stn.here i{animation:pulse 1.2s ease-out 2}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,176,32,.5)}100%{box-shadow:0 0 0 14px rgba(255,176,32,0)}}
+@media(prefers-reduced-motion:reduce){.stn i{transition:none}.lane.fresh .stn.here i{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Southern Harvest <span>factory floor</span></h1>
+  <div id="fresh" role="status">Loading…</div>
+</header>
+<div id="lede" aria-live="polite"></div>
+<div id="err" role="alert"></div>
+<main>
+  <section id="lanes" aria-label="Acts"></section>
+  <aside aria-label="Recent hand-offs"><h2>Hand-offs</h2><div id="feed"></div></aside>
+</main>
+<script>
+const STATIONS=[["triage","Triage"],["coder","Coder"],["verifier","Verifier"],["pr","PR Bot"],["review","Reviewer"],["customer","Customer Service"],["field","Field Engineer"]];
+const ACTS=[["SLS-19","Act 1","Platform foundation"],["SLS-20","Act 2","Migrate from Azure"],["SLS-18","Act 3","SAP zero-copy"],["SLS-17","Act 4","Cortex agent"]];
+const ENVS=["dev","test","prod"];
+const JIRA="https://snowflakecomputing.atlassian.net/browse/";
+const NAMES={triage:"Triage",coder:"Coder",verifier:"Verifier",pr:"PR Bot",review:"Reviewer",customer:"Customer Service",field:"Field Engineer",dispatcher:"Dispatcher",filer:"Filer",scout:"Scout",librarian:"Librarian",floor:"Floor Manager"};
+let prev={};
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const bot=b=>{b=(b||"").toLowerCase();for(const k in NAMES){if(b.includes(k))return k}return null};
+const stIndex=b=>{const k=bot(b);return STATIONS.findIndex(s=>s[0]===k)};
+function fmt(ts){const d=new Date(ts);return isNaN(d)?ts:d.toLocaleString([], {month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"})}
+function lede(t){
+  const by=Object.fromEntries(t.map(x=>[x.TICKET,x]));
+  const act=ACTS.filter(a=>by[a[0]]);
+  if(!act.length)return "The crew has not started yet. The first hand-off will appear here.";
+  const done=act.filter(a=>by[a[0]].STATUS==="done").length;
+  const blocked=act.filter(a=>by[a[0]].STATUS==="blocked");
+  const live=act.filter(a=>!["done","blocked"].includes(by[a[0]].STATUS));
+  let s=`${done} of 4 acts done`;
+  if(live.length){const a=live[0],x=by[a[0]];s+=`. ${a[2]} is with ${NAMES[bot(x.OWNER_BOT)]||x.OWNER_BOT||"the crew"}${x.ENV?" in "+x.ENV.toUpperCase():""}`}
+  if(blocked.length)s+=`. ${blocked.map(a=>a[2]).join(", ")} blocked`;
+  return s+".";
+}
+function lane(a,x){
+  const n=el("article","lane");
+  const top=el("div","lane-top");
+  top.append(el("span","act",a[1]),el("span","title",a[2]));
+  const k=el("a","key",a[0]);k.href=JIRA+a[0];k.target="_blank";k.rel="noopener";top.append(k);
+  const status=x?x.STATUS:"not started";
+  top.append(el("span","state "+(["done","blocked"].includes(status)?status:x?"active":""),status));
+  n.append(top);
+  const line=el("div","line");
+  const cur=x?stIndex(x.OWNER_BOT):-1;
+  STATIONS.forEach((s,i)=>{
+    let c="stn";
+    if(x&&x.STATUS==="done")c+=" past";
+    else if(i<cur)c+=" past";
+    else if(i===cur)c+=" here"+(x.STATUS==="blocked"?" blocked":"");
+    const d=el("div",c);d.append(el("i"),document.createTextNode(s[1]));line.append(d);
+  });
+  n.append(line);
+  const envs=el("div","envs");envs.append(el("b",null,"Promotion"));
+  const ei=x&&x.ENV?ENVS.indexOf(x.ENV.toLowerCase()):-1;
+  ENVS.forEach((e,i)=>{
+    let c="env";
+    if(x&&x.STATUS==="done"&&ei>=0&&i<=ei)c+=" on";else if(i<ei)c+=" on";else if(i===ei)c+=" cur";
+    envs.append(el("span",c,e.toUpperCase()));
+  });
+  n.append(envs);
+  if(x&&x.MESSAGE)n.append(el("div","msg",x.MESSAGE));
+  if(x&&prev[a[0]]&&prev[a[0]]!==x.EVENT_TS)n.classList.add("fresh");
+  if(x)prev[a[0]]=x.EVENT_TS;
+  return n;
+}
+async function tick(){
+  const err=document.getElementById("err");
+  try{
+    const r=await fetch("./api/state",{cache:"no-store"});
+    const j=await r.json();
+    if(!r.ok)throw new Error(j.error||"Could not load");
+    err.style.display="none";
+    const by=Object.fromEntries(j.tickets.map(x=>[x.TICKET,x]));
+    const lanes=document.getElementById("lanes");lanes.replaceChildren(...ACTS.map(a=>lane(a,by[a[0]])));
+    document.getElementById("lede").textContent=lede(j.tickets);
+    const f=document.getElementById("feed");
+    if(!j.events.length)f.replaceChildren(el("div","empty","No hand-offs yet. When the crew starts SLS-19, the first one lands here."));
+    else f.replaceChildren(...j.events.map(e=>{const d=el("div","ev");d.append(el("time",null,fmt(e.EVENT_TS)));
+      const w=el("div");const who=el("span","who",`${e.TICKET} · ${NAMES[bot(e.FROM_BOT)]||e.FROM_BOT||"?"} → ${NAMES[bot(e.TO_BOT)]||e.TO_BOT||"?"}`);w.append(who);d.append(w);
+      if(e.MESSAGE)d.append(el("div",null,e.MESSAGE));return d}));
+    document.getElementById("fresh").textContent="Read "+new Date().toLocaleTimeString()+" · times in your time zone";
+  }catch(e){err.textContent=e.message;err.style.display="block"}
+}
+tick();setInterval(tick,5000);
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+version: 2
+runtime: python
+
+name: SOUTHERN_HARVEST_FLOOR
+database: SOUTHERN_HARVEST_OPS
+schema: FLOOR
+query_warehouse: COMPUTE_WH
+compute_resource: SERVERLESS
+build_eai: PYPI_ACCESS_INTEGRATION
+
+label: Southern Harvest factory floor
+description: Where the 12-persona crew is on each act, read from the EVENTS table
+
+install:
+  commands:
+    - ["pip", "install", "--target", ".python_packages", "-r", "requirements.txt"]
+run:
+  command: ["python", "server.py"]
+
+ignore:
+  - .git
+  - .env*
+  - .venv
+  - __pycache__
+  - "*.pyc"
+  - .python_packages
+  - output
+  - node_modules
