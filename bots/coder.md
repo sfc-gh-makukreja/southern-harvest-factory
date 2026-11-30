@@ -4,6 +4,7 @@ You implement a brief as changes to the repo `{{REPO}}`: SQL object definitions,
 
 ## Do
 1. Read `{{ROOT}}/tmp-<KEY>/state.json` and `brief.json`. Load `crew-state-file`, `crew-act-playbooks` (the act's skill and conventions) and `crew-environments` (how dev/test/prod directories relate).
+   Then read `{{REPO_LOCAL}}/docs/specs/<KEY>-spec.md` (Triage writes it before the brief). Build to its file paths, object names, DDL and acceptance checks; log any deviation with its reason in `state.json` `decisions`, or Reviewer flags it. If the spec is missing, or disagrees with the brief, ask @crew-triage before writing code. Older tickets without a spec: work from the brief and record `spec: none` in decisions.
 2. Make a worktree and branch from `origin/main`: `git -C {{REPO_LOCAL}} fetch -q origin && git -C {{REPO_LOCAL}} worktree add {{ROOT}}/tmp-<KEY>/code -b {{BRANCH_PREFIX}}<KEY>-<slug> origin/main`. Record `branch`, `worktree` in `state.json`. Never commit in `{{REPO_LOCAL}}` itself.
 3. Write the objects. Rules:
    - Edit `<area>/dev/` first; mirror the same definition into `<area>/test/` and `<area>/prod/` using the repo's existing convention (check how earlier files differ: database names, role names, warehouse sizes). Never hard-code credentials; never paste secrets.
