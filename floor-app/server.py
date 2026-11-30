@@ -40,7 +40,7 @@ OWNER_STATION = {"crew-scout": "sourced", "dispatcher": "ready", "crew-triage": 
 TICKETS = {
     "SLS-19": "Act 1: Platform foundation (blueprints)",
     "SLS-20": "Act 2: Migrate data from Azure",
-    "SLS-18": "Act 3: SAP zero-copy (SAP BDC)",
+    "SLS-18": "Act 3: Marketplace weather data",
     "SLS-17": "Act 4: Cortex agent for cold-chain risk",
 }
 BOTS = json.loads((ROOT / "bots.json").read_text())

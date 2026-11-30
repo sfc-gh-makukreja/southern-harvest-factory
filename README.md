@@ -1,6 +1,6 @@
 # Southern Harvest software factory (activation demo)
 
-A crew of 12 SnowBots bots that takes a Jira ticket to a verified pull request, for a fictional customer: **Southern Harvest Group**, an ANZ agribusiness exporter on SAP S/4HANA and Microsoft, whose Cap1 deal was signed 90 days ago and is barely consuming. The factory is the Activation SE's way of running the 90-day plan: platform foundation, Azure migration, SAP zero-copy, and a Cortex agent.
+A crew of 12 SnowBots bots that takes a Jira ticket to a verified pull request, for a fictional customer: **Southern Harvest Group**, an ANZ agribusiness exporter on SAP S/4HANA and Microsoft, whose Cap1 deal was signed 90 days ago and is barely consuming. The factory is the Activation SE's way of running the 90-day plan: platform foundation, Azure migration, Marketplace weather data, and a Cortex agent.
 
 Adapted from the CoWork software factory pack. Everything that needed `sf`, cloud workspaces, SSH, snapps, pnpm, Playwright, Snowhouse, Warden or Linear is gone.
 
@@ -19,7 +19,7 @@ Tickets are Jira project `SLS`, label `southern-harvest`, epic SLS-16:
 |---|---|---|---|
 | 1 Platform foundation | SLS-19 | `platform/` | blueprints plugin |
 | 2 Migrate from Azure | SLS-20 | `migration/` | `snowflake-migration` |
-| 3 SAP zero-copy | SLS-18 | `sap/` | `manage-zerocopy-sapbdc` |
+| 3 Marketplace weather | SLS-18 | `weather/` | Marketplace listing GZSOZ1LLD8 |
 | 4 Cortex agent | SLS-17 | `agent/` | `agent-studio` |
 
 Act 4's question: *Which export orders are at risk of missing cold-chain windows, and what is the margin exposure?*
