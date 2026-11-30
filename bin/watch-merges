@@ -1,0 +1,13 @@
+#!/bin/sh
+# Prints [WAKE] with any Southern Harvest PRs merged since the last run.
+repo=sfc-gh-makukreja/southern-harvest-platform
+seen=/workspace/southern-harvest-factory/.merged-prs
+touch "$seen"
+gh pr list --repo "$repo" --state merged --limit 30 --json number,title,mergeCommit \
+  -q '.[] | "\(.number)\t\(.mergeCommit.oid[0:7])\t\(.title)"' > "$seen.new" || exit 1
+new=$(grep -vxF -f "$seen" "$seen.new")
+if [ -s "$seen" ] && [ -n "$new" ]; then
+  echo "[WAKE] newly merged PRs:"
+  echo "$new"
+fi
+mv "$seen.new" "$seen"
