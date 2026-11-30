@@ -11,7 +11,7 @@ Jira SLS ticket ──> Triage (brief) ──> Coder (branch + draft PR) ──>
         ──> PR Bot (ready PR) ──> HUMAN approves + merges ──> deployer step applies prod/ ──> Field Engineer (PROD health, consumption)
 ```
 
-Work repo: `sfc-gh-makukreja/southern-harvest-platform` (`platform/ migration/ sap/ agent/`, each with `dev/ test/ prod/`). Environments are the databases `SOUTHERN_HARVEST_DEV/_TEST/_PROD` in one account (connection `DEMO-OAuth`), one role each. No bot applies anything to PROD; only the Field Engineer reads it (SELECT only).
+Work repo: `sfc-gh-makukreja/southern-harvest-platform` (`platform/ migration/ weather/ agent/`, each with `dev/ test/ prod/`). Environments are the databases `SOUTHERN_HARVEST_DEV/_TEST/_PROD` in one account (connection `DEMO-OAuth`), one role each. No bot applies anything to PROD; only the Field Engineer reads it (SELECT only).
 
 Tickets are Jira project `SLS`, label `southern-harvest`, epic SLS-16:
 

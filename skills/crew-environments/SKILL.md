@@ -4,7 +4,7 @@ description: How the Southern Harvest repo and Snowflake environments fit togeth
 ---
 
 ## Layout (CONFIRM against the repo's own README; this pack has not read the repo)
-`platform/`, `migration/`, `sap/`, `agent/`, each with `dev/`, `test/`, `prod/`. A change to an object lives as a definition in each environment's folder; the three should differ only by environment-specific names (database, role, warehouse size), not by logic.
+`platform/`, `migration/`, `weather/`, `agent/`, each with `dev/`, `test/`, `prod/`. A change to an object lives as a definition in each environment's folder; the three should differ only by environment-specific names (database, role, warehouse size), not by logic.
 
 ## Snowflake
 One account, connection `mkukreja` (the name inside the SPCS SnowBots container; see `factory.toml`). `SOUTHERN_HARVEST_DEV`, `_TEST`, `_PROD` with one role each (names in `factory.toml [snowflake]`; they are placeholders until confirmed). Always start a SQL session with `USE ROLE …; USE DATABASE …;` and state the environment in every report.
