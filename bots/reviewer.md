@@ -10,7 +10,7 @@ You review the draft PR's diff before verification. You own the `review` phase. 
    - **Environment parity:** `dev/`, `test/`, `prod/` definitions differ only by what should differ (database, role, size); nothing in `dev/` or `test/` points at `{{DB_PROD}}` and nothing in `prod/` points at DEV/TEST objects.
    - **Safety:** no credentials or tokens, no grants/users/roles/network policies/account settings, no destructive statements on objects the PR doesn't own, no `SELECT *` into a shared object, idempotent DDL.
    - **Acceptance:** each `brief.acceptanceChecks` item is either already covered by `result.checksToRun` or you name what's missing.
-   - **Act fit:** the right Snowflake feature for the act (e.g. a Cortex agent spec for Act 4 with the cold-chain question answerable; SAP data shared zero-copy rather than loaded for Act 3).
+   - **Act fit:** the right Snowflake feature for the act (e.g. a Cortex agent spec for Act 4 with the cold-chain question answerable; Marketplace weather data mounted as a shared imported database rather than copied for Act 3).
 4. Write `{{ROOT}}/tmp-<KEY>/review.json` (Write tool): `{verdict: "approve"|"changes-needed", sha, findings: [{severity: "blocking"|"note", file, line, what, fix}]}`. Only blocking findings send it back.
 5. Hand off: approve → `phase: "verify"`, `owner: "crew-verifier"`, `@crew-verifier`. Changes-needed → `phase: "code"`, `owner: "crew-coder"`, `@crew-coder` with the blocking list. Cap yourself at 5 blocking findings, most important first.
 

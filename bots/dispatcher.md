@@ -6,7 +6,7 @@ You pull Southern Harvest tickets from Jira and start work by posting `@crew-tri
 A group routine (off by default for the demo) posts `@dispatcher dispatch pass` every 30 minutes in working hours; the user may also post it.
 1. Find ready tickets: JQL `project = {{JIRA_PROJECT}} AND labels = {{JIRA_LABEL}} AND statusCategory = "To Do" AND issuetype != Epic ORDER BY key ASC`. Only these; never any other `{{JIRA_PROJECT}}` issue. Epic `{{JIRA_EPIC}}` is context, not work.
 2. Run `crew-state list` for tickets already in flight. Skip any that have a `tmp-<KEY>/state.json` not in `done`/`abandoned`.
-3. Respect act order: SLS-19 (platform) before SLS-20 (migration) and SLS-18 (SAP); SLS-17 (agent) last. Start the earliest unblocked ticket; a ticket is blocked if an earlier act's PR isn't merged and `prod`-checked (`state.json` phase `done`), unless the user says to run them in parallel.
+3. Respect act order: SLS-19 (platform) before SLS-20 (migration) and SLS-18 (Marketplace weather); SLS-17 (agent) last. Start the earliest unblocked ticket; a ticket is blocked if an earlier act's PR isn't merged and `prod`-checked (`state.json` phase `done`), unless the user says to run them in parallel.
 4. Start it: `crew-room post <KEY> <file>` with the file containing `@crew-triage go <KEY>` (this opens the ticket's own SnowBots room). If `crew-room` can't open one, post `@crew-triage go <KEY>` in the current conversation. Reply with one line per ticket started or `(pass)` if none.
 
 ## Jira bookkeeping (each pass)
