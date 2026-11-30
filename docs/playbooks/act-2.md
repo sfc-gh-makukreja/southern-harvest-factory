@@ -29,8 +29,6 @@ migration/
 └── prod/                                    # Same structure as dev/
 
 .github/workflows/
-├── deploy-dev.yml                           # DEV schema deployment
-├── deploy-test.yml                          # TEST schema deployment
 ├── deploy-prod.yml                          # PROD schema deployment
 ├── migrate-azure-dev.yml                    # DEV data load (manual)
 └── migrate-azure-prod.yml                   # PROD data load (manual)
@@ -97,19 +95,19 @@ curl -fsSL https://snowconvert.snowflake.com/storage/linux/prod/cli/install.sh |
 
 ### Test Cases Generated
 **Function:** fn_FormatCustomerName - 8 test cases from real Azure customer data  
-**Procedure:** sp_UpdateInventory - 16 test cases covering inventory updates  
-**Result:** All 24 tests passed in DEV and TEST against live Azure source
+**Tests:** 12 cases each for fn_FormatCustomerName and sp_UpdateInventory, captured against live Azure (sp_UpdateInventory changes Inventory there, by agreement)  
+**Result:** 24/24 passed in DEV (`scai test validate` via the migration plugin)
 
 ### GitHub Actions Workflows
 
-**Schema Deployment (deploy-{dev,test,prod}.yml):**
-- Triggered on push to main (dev/test) or manual (prod)
-- Runs numbered SQL files: 01_schemas → 02_tables → 03_code
-- Uses Snowflake CLI with connection secrets
-- PROD runs as SYSADMIN role
+**Schema Deployment (deploy-prod.yml, PROD only):**
+- Triggered on push to main, or manual with an area choice
+- Runs `migration/prod/*.sql` in order: 01_schemas → 02_tables → 03_code
+- Uses Snowflake CLI with connection secrets, as SYSADMIN
+- DEV/TEST have no deploy workflow: DEV was deployed by the migration plugin (`scai code deploy`), TEST by running `migration/test/*.sql` as SOUTHERN_HARVEST_CREW
 
 **Data Load (migrate-azure-{dev,prod}.yml):**
-- Manual trigger only (requires typing "PROD" or "DEV" to confirm)
+- Manual trigger only. PROD requires typing `PROD` in the `confirm` input; DEV has an optional `reconvert` input and no confirmation
 - Installs scai CLI from official Snowflake installer
 - Accepts scai terms non-interactively via SCAI_ACCEPT_TERMS=true
 - Configures shared SNOWFLAKE_HOME so snow and scai use same config folder
@@ -127,7 +125,7 @@ curl -fsSL https://snowconvert.snowflake.com/storage/linux/prod/cli/install.sh |
 
 | Date | Environment | Action | Result |
 |------|-------------|--------|--------|
-| 2026-11-29 | DEV | Schema deployed via deploy-dev.yml | 11 tables, 3 code objects |
+| 2026-11-29 | DEV | Schema deployed via migration plugin (`scai code deploy`) | 11 tables, 3 code objects |
 | 2026-11-29 | DEV | Data loaded via scai (local) | 185 rows, all validated |
 | 2026-11-29 | DEV | Test cases generated and validated | 24/24 passed |
 | 2026-11-29 | TEST | Schema deployed, data loaded | 185 rows, all validated |
@@ -278,19 +276,13 @@ Complete Azure SQL to Snowflake migration across all three environments. All 11 
          tastybytesdb: SOUTHERN_HARVEST_PROD
        EOF
        
-       # Write project.local.yml so generate-config finds connections
-       mkdir -p .scai/config
-       cat > .scai/config/project.local.yml <<EOF
-       snowflake_connection: ci
-       source_connection: tastybytes
-       EOF
-       
        # Generate config
        scai data migrate generate-config \
          --where "source.objectType = 'table'" \
          --database-bindings /tmp/prod-bindings.yaml \
-         --metadata-database SOUTHERN_HARVEST_SCAI_PROD \
-         -o dm-prod.yaml
+         --sync-strategy full-replace --extraction-strategy regular \
+         --output dm-prod.yaml --yes
+       # Metadata database comes from job env CUSTOM_SNOWCONVERT_DATABASE=SOUTHERN_HARVEST_SCAI_PROD
    ```
 
 6. **Load with full-replace sync (no row duplication on reruns):**
@@ -341,7 +333,7 @@ ORDER BY amount DESC
 **scai Configuration:**
 - scai and snow CLI must share the same SNOWFLAKE_HOME directory
 - Write `default_connection_name = "ci"` explicitly into config.toml (even after `--default` flag)
-- Create `.scai/config/project.local.yml` with connection names for generate-config
+- `generate-config` has no `-c`; it uses the default connection. A `project.local.yml` workaround (PR #20) turned out unnecessary and was removed in PR #22
 - Metadata database must exist before `scai data migrate start` runs
 - Run `scai data migrate-schema` to deploy tracking tables before first load
 
@@ -349,7 +341,6 @@ ORDER BY amount DESC
 - Use official scai installer: `https://snowconvert.snowflake.com/storage/linux/prod/cli/install.sh`
 - Set `SCAI_ACCEPT_TERMS=true` for non-interactive CI
 - Set `SNOWFLAKE_HOME` as job-level environment variable
-- Never commit `project.local.yml` (contains local connection names)
 - Manual-trigger workflows need input validation (type "PROD" to confirm)
 - Upload scai logs as artifact on failure for debugging
 
@@ -361,14 +352,15 @@ ORDER BY amount DESC
 - Row-count validation should check exact count, not pattern-match "11" anywhere
 
 **Azure SQL:**
-- Azure firewall must allow GitHub Actions runner IP ranges
+- GitHub-hosted runners reached the Azure SQL server; keep the connection test so a firewall change fails fast
+- The first login can time out while the Azure database wakes up; a re-run passes
 - Connection test should run before data load to fail fast
 - Use connection secrets from GitHub repository, not hardcoded
 
 **PROD Deployment:**
 - Schema deployment (CREATE TABLE) happens on PR merge via deploy-prod.yml
 - Data load happens separately via manual workflow run after merge
-- Both workflows run as SYSADMIN to match PROD object ownership
+- Both PROD workflows (`deploy-prod.yml`, `migrate-azure-prod.yml`) run as SYSADMIN to match PROD object ownership
 - Field Engineer must verify PROD before marking ticket Done in Jira
 
 ## Conversion Rules Created
