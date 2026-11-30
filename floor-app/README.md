@@ -16,4 +16,4 @@ The original CoWork software-factory floor UI (`index.html`, unchanged apart fro
 
 ## Run
 
-Deployed: `snow app deploy --role SOUTHERN_HARVEST_FLOOR` from this folder. Locally: `python server.py` uses your default Snowflake connection.
+Deployed: `snow app deploy --connection DEMO-KEY --role SOUTHERN_HARVEST_FLOOR` from this folder. The `DEMO-KEY` connection is required because the default and `DEMO-PAT` connections run as `ACCOUNTADMIN`, which lacks `CREATE STAGE` on `SOUTHERN_HARVEST_OPS.FLOOR`. Locally: `python server.py` uses your default Snowflake connection.
